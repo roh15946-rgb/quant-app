@@ -222,11 +222,11 @@ function bindSearch(root) {
       if (MASTER) for (const [n, c] of Object.entries(MASTER)) { if (out.length >= 30) break; if (!seen.has(c) && (n.toLowerCase().includes(q) || c.includes(q))) out.push({code: c, name: n, has: false}); }
       out.sort((a, b) => (b.has - a.has) || (a.name.toLowerCase().indexOf(q) - b.name.toLowerCase().indexOf(q)) || a.name.length - b.name.length);
       const top = out.slice(0, 8);
-      box.innerHTML = top.length ? top.map(x => `<div data-c="${esc(x.code)}"><b>${esc(x.name)}</b><span>${esc(x.code)}${x.has ? ' · 차트 있음' : ''}</span></div>`).join('') : '<div><span>찾는 종목이 없습니다</span></div>';
+      box.innerHTML = top.length ? top.map(x => `<div data-c="${esc(x.code)}"><b>${esc(x.name)}</b><span>${esc(x.code)}${x.has ? ' · 저장 자료' : ''}</span></div>`).join('') : '<div><span>찾는 종목이 없습니다</span></div>';
       box.hidden = false;
       box.querySelectorAll('[data-c]').forEach(d => d.onclick = () => {
         const x = top.find(t => t.code === d.dataset.c); box.hidden = true; inp.blur();
-        if (x.has) openDetail([{code: x.code, name: x.name}], 0, '검색');
+        if (x.has || API) openDetail([{code: x.code, name: x.name}], 0, '검색');
         else sheet(`<b style="font-size:17px">${esc(x.name)}</b><p class="guide">이 종목은 아직 앱 자료가 없습니다. 최근 20거래일 영웅문 등록 종목만 차트가 있습니다.<br>채팅에 '${esc(x.name)}'을 보내면 매수 전 점검 카드가 옵니다. 아무 종목 차트는 다음 단계에서 만듭니다.</p>`);
       });
     };
@@ -292,7 +292,7 @@ function vStocks() {
         const op = SV.rk === r.name, ms = (r.members || []).slice().sort((a, b) => (b.rs || 0) - (a.rs || 0));
         h += `<div class="grp" data-rk="${esc(r.name)}" style="padding:10px 0;border-top:${i ? '1px solid var(--line)' : '0'}"><b style="display:flex;align-items:center;gap:10px"><span style="width:22px;color:var(--ink3)">${i + 1}</span><span class="rs" style="display:inline-flex;flex-direction:column;align-items:center"><i>RS</i><b>${r.rs == null ? '-' : Math.round(r.rs)}</b></span>${esc(r.short || r.name)}</b><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="color:var(--ink3)"><path d="${op ? 'M6 15l6-6 6 6' : 'M6 9l6 6 6-6'}"/></svg></div>`;
         if (op) { if (!ms.length) h += '<p class="empty">구성종목 자료 없음</p>';
-          ms.forEach(m => { const k = latest[m.code]; if (k) rows.push(k);
+          ms.forEach(m => { const k = latest[m.code] || (API ? {code: m.code, name: m.name} : null); if (k) rows.push(k);
             h += `<div class="row" ${k ? `data-code="${esc(m.code)}"` : 'style="cursor:default"'}><div class="rs"><i>RS</i><b>${m.rs == null ? '-' : Math.round(m.rs)}</b></div><div class="nm"><b>${esc(m.name)}${k ? ' ›' : ''}</b></div></div>`; }); }
       });
       h += '</section>';
@@ -406,7 +406,7 @@ function vHold() {
     if (!chk.length) chk.push(['var(--ink3)', '확인할 것 없음']);
     const lo = Math.min(r.stop || r.cur, r.cur, r.ma20 || r.cur) * 0.99, hi = Math.max(r.take || r.cur, r.cur) * 1.01, X = v => v == null ? null : Math.max(0, Math.min(100, (v - lo) / (hi - lo) * 100));
     const mk = (v, c, t, top) => v == null ? '' : `<span style="position:absolute;left:${X(v)}%;${top ? 'top:-15px' : 'top:12px'};transform:translateX(-50%);font-size:10px;color:${c};white-space:nowrap">${t}</span><span style="position:absolute;left:${X(v)}%;top:0;width:2px;height:10px;background:${c};transform:translateX(-1px)"></span>`;
-    h += `<section${known[r.code] ? ` data-hc="${r.code}" style="cursor:pointer"` : ''}><div style="display:flex;justify-content:space-between;align-items:baseline"><b style="font-size:16px">${esc(r.name)}${known[r.code] ? ' ›' : ''}</b><b style="color:${(r.ret || 0) >= 0 ? 'var(--up)' : 'var(--down)'}">${pct(r.ret)}</b></div>
+    h += `<section${known[r.code] || API ? ` data-hc="${r.code}" style="cursor:pointer"` : ''}><div style="display:flex;justify-content:space-between;align-items:baseline"><b style="font-size:16px">${esc(r.name)}${known[r.code] || API ? ' ›' : ''}</b><b style="color:${(r.ret || 0) >= 0 ? 'var(--up)' : 'var(--down)'}">${pct(r.ret)}</b></div>
       <div class="small" style="margin-top:2px">${fmt(r.qty)}주 · 평균 ${fmt(r.avg)} · 현재 ${fmt(r.cur)} · 평가 ${fmt(r.eval)}${r.w != null ? ' · 비중 ' + Math.round(r.w * 100) + '%' : ''}</div>
       ${r.index ? '' : `<div style="position:relative;height:10px;margin:24px 2px 22px;border-radius:5px;background:linear-gradient(90deg,color-mix(in srgb,var(--down) 25%,transparent),var(--chip) ${X(r.avg)}%,color-mix(in srgb,var(--up) 25%,transparent))">
         ${mk(r.stop, 'var(--down)', '손절 ' + fmt(r.stop), true)}${mk(r.take, 'var(--up)', '+24% ' + fmt(r.take), true)}${mk(r.avg, 'var(--ink3)', '평균', false)}${mk(r.ma20, '#b07800', '20일선', false)}
@@ -414,7 +414,7 @@ function vHold() {
       ${chk.map(([c, t]) => `<div style="font-size:13.5px;margin-top:4px;color:${c};font-weight:600">· ${t}</div>`).join('')}</section>`;
   });
   page(h + '<div style="height:16px"></div>');
-  const list = R.filter(r => known[r.code]).map(r => ({code: r.code, name: r.name}));
+  const list = R.filter(r => known[r.code] || API).map(r => ({code: r.code, name: r.name}));
   document.querySelectorAll('[data-hc]').forEach(b => b.onclick = () => openDetail(list, list.findIndex(x => x.code === b.dataset.hc), '보유'));
 }
 
@@ -556,7 +556,13 @@ async function loadStock() {
   el.innerHTML = dHead(it.name, '-') + '<p class="empty" style="padding:20px">불러오는 중...</p>';
   bindHead();
   try { STOCKS[it.code] = STOCKS[it.code] || await load('stocks/' + it.code + '.json'); }
-  catch (e) { el.innerHTML = dHead(it.name, '-') + `<div class="warn">${errMsg(e)}</div>`; bindHead(); return; }
+  catch (e) {
+    if (!API) { el.innerHTML = dHead(it.name, '-') + `<div class="warn">${e.message.indexOf('아직') >= 0 ? 'PC 조회 창구가 꺼져 있어 이 종목은 볼 수 없습니다. 봇이 켜져 있는지 확인해 주세요.' : errMsg(e)}</div>`; bindHead(); return; }
+    el.innerHTML = dHead(it.name, '-') + '<p class="empty" style="padding:20px">PC에서 키움 자료 받는 중… (처음엔 10초 정도)</p>'; bindHead();
+    try { STOCKS[it.code] = await apiGet('/api/stock?code=' + it.code); }
+    catch (e2) { el.innerHTML = dHead(it.name, '-') + `<div class="warn">PC 조회 실패: ${esc(e2.message)}<br>봇과 PC가 켜져 있는지 확인해 주세요.</div>`; bindHead(); return; }
+    if (D.list[D.i] !== it) return;
+  }
   D.s = STOCKS[it.code]; renderDetail();
 }
 function dHead(name, code) {
@@ -607,7 +613,7 @@ function anDraw(code) {
 function anLoad(code) {
   if (AN[code]) return anDraw(code);
   anDraw(code);
-  load('an/' + code + '.json').then(j => { AN[code] = j; }).catch(e => { AN[code] = {_err: e.message.indexOf('아직') >= 0 ? '분석 자료가 아직 없습니다. 다음 자료 갱신 뒤 생깁니다.' : errMsg(e)}; }).then(() => { if (D.s && D.s.code === code) anDraw(code); });
+  load('an/' + code + '.json').catch(e => API ? apiGet('/api/an?code=' + code) : Promise.reject(e)).then(j => { AN[code] = j; }).catch(e => { AN[code] = {_err: e.message.indexOf('아직') >= 0 ? '분석 자료가 아직 없습니다. 다음 자료 갱신 뒤 생깁니다.' : esc(e.message)}; }).then(() => { if (D.s && D.s.code === code) anDraw(code); });
 }
 function renderDetail() {
   const s = D.s, el = document.getElementById('detail'), b = s.bars, n = b.length, L = b[n - 1], P = b[n - 2] || L, ch = L[4] / P[4] - 1, k = s.checks || {};
@@ -808,7 +814,7 @@ function chart() {
       <table class="ftab"><thead><tr><th>${per === 'w' ? '주' : '날짜'}</th><th>외국인</th><th>기관</th><th>합계</th><th>종가</th></tr></thead><tbody>${fl.slice(-60).reverse().map(x =>
       `<tr><td>${x.time.slice(2).replace(/-/g, '/')}</td><td>${c(x.frn)}</td><td>${c(x.ins)}</td><td>${c(x.frn + x.ins)}</td><td>${fmt(x.close)}</td></tr>`).join('')}</tbody></table>`);
   });
-  oscChart(); anLoad(s.code);
+  oscChart(); if (D.s && D.kind !== 'index') anLoad(D.s.code);
 }
 function oscChart() {
   const el = document.getElementById('c4'), o = D.s.osc; if (!el || !o || !o.length) return;
@@ -906,6 +912,9 @@ function tip(p) {
 
 // ── 시작
 show();
+let API = null;
+load('api.json').then(j => { API = j && j.url; }).catch(() => {});
+async function apiGet(p) { if (!API || !KEY) throw new Error('NOAPI'); const r = await fetch(API + p, {headers: {'X-Key': KEY}, cache: 'no-store'}); const j = await r.json().catch(() => ({})); if (!r.ok) throw new Error(j.err || ('PC 응답 ' + r.status)); return j; }
 load('macro/summary.json').then(j => { MACRO = j; if (cur === 'home') vHome(); }).catch(() => {});
 load('data.json').then(j => { HOME = j; HOME.watch = HOME.watch || []; if (cur === 'home') vHome(); }).catch(e => { homeErr = e; if (cur === 'home') vHome(); });
 load('master.json').then(j => { MASTER = j; }).catch(() => {});
