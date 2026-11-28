@@ -1,0 +1,115 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="robots" content="noindex">
+<title>퀀트봇</title>
+<script src="https://telegram.org/js/telegram-web-app.js"></script>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/static/pretendard.min.css">
+<style>
+:root{--bg:#f4f5f7;--card:#fff;--ink:#16181d;--ink2:#5b6170;--line:#eef0f3;--up:#d92d20;--down:#1d4ed8;--sig:#9aa0ab}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font-family:Pretendard,'Noto Sans KR',system-ui,sans-serif;-webkit-font-smoothing:antialiased}
+.bar{height:4px;background:var(--sig)}
+header{background:var(--card);padding:16px 20px 14px;display:flex;justify-content:space-between;align-items:center;border-bottom:1px solid #e6e8ec}
+header .t{display:flex;flex-direction:column;gap:2px}
+.small{font-size:12px;color:var(--ink2)}
+h1{margin:0;font-size:20px;font-weight:800;letter-spacing:-.3px}
+.pill{display:inline-flex;align-items:center;gap:6px;font-size:13px;font-weight:700;padding:7px 12px;border-radius:999px;background:#eef0f3}
+.dot{width:8px;height:8px;border-radius:50%;background:var(--sig)}
+main{padding:16px;display:flex;flex-direction:column;gap:14px;max-width:560px;margin:0 auto}
+section{background:var(--card);border-radius:16px;padding:16px 18px;display:flex;flex-direction:column;gap:12px;box-shadow:0 1px 2px rgba(16,24,40,.06)}
+.hd{display:flex;justify-content:space-between;align-items:baseline}
+h2{margin:0;font-size:15px;font-weight:700}
+.big{margin:0;font-size:22px;font-weight:800;line-height:1.35;letter-spacing:-.4px}
+ul.g{margin:0;padding-left:18px;font-size:14px;line-height:1.6}
+.grid2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.tile{background:var(--bg);border-radius:12px;padding:12px}
+.tile b{display:block;font-size:18px;margin-top:2px}
+.tabs{display:flex;gap:6px;flex-wrap:wrap}
+.tabs button{border:1px solid #d4d7de;background:#fff;border-radius:999px;padding:6px 12px;font:inherit;font-size:13px;color:var(--ink2);min-height:34px}
+.tabs button.on{background:var(--ink);border-color:var(--ink);color:#fff;font-weight:700}
+.row{display:flex;align-items:center;gap:12px;padding:10px 0;border-top:1px solid var(--line)}
+.rs{width:40px;height:40px;flex:none;border-radius:10px;background:#fff4e5;color:#9a4b00;font-size:15px;font-weight:800;display:flex;align-items:center;justify-content:center}
+.nm{flex:1;min-width:0;display:flex;flex-direction:column;gap:2px}
+.nm b{font-size:15px}
+.nm span{font-size:12px;color:var(--ink2);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.px{font-size:14px;font-weight:700;text-align:right}
+.track{height:8px;background:var(--line);border-radius:999px;overflow:hidden}
+.track div{height:8px;background:var(--ink)}
+.warn{background:#fff4e5;color:#9a4b00;border-radius:12px;padding:10px 12px;font-size:13px}
+.empty{font-size:14px;color:var(--ink2);padding:8px 0}
+footer{padding:4px 20px 28px;font-size:11px;color:#8a909c;text-align:center;line-height:1.6}
+</style>
+</head>
+<body>
+<div class="bar" id="bar"></div>
+<header>
+  <div class="t"><span class="small" id="ts">불러오는 중...</span><h1>퀀트봇</h1></div>
+  <span class="pill" id="pill"><span class="dot"></span><span id="pilltx">-</span></span>
+</header>
+<main id="main"></main>
+<footer>시장 신호 = 코스피·코스닥 종가 vs 20일선 · 초록 둘 다 위 · 노랑 하나만 · 빨강 둘 다 아래<br>투자 조언 아님 · 판단은 본인</footer>
+<script>
+const tg = window.Telegram && Telegram.WebApp; if (tg) { tg.ready(); tg.expand(); }
+const SIG = {open:['#16a34a','#e7f6ec','#166534','초록'], select:['#e8a317','#fdf3dc','#8a5a00','노랑'], closed:['#d92d20','#fdecec','#a3161b','빨강']};
+const HEAD = {open:'매수 가능', select:'선별 매수', closed:'종목 신규 매수 안 함'};
+const GRP = {list:null, vacant:'수급 빈집', base:'장기선 안착'};
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const pct = (x, d=1) => x == null ? '-' : (x >= 0 ? '+' : '−') + Math.abs(x * 100).toFixed(d) + '%';
+let D, tab = 'list';
+
+function idxTile(name, x) {
+  if (!x) return '';
+  const col = x.above ? 'var(--up)' : 'var(--down)';
+  return `<div class="tile"><div class="small">${name} · 20일선</div><b style="color:${col}">${pct(x.d)} ${x.above ? '위' : '아래'}</b></div>`;
+}
+
+function render() {
+  const g = D.gate, st = g ? g.state : null, s = SIG[st] || ['#9aa0ab','#eef0f3','#5b6170','-'];
+  document.documentElement.style.setProperty('--sig', s[0]);
+  const pill = document.getElementById('pill'); pill.style.background = s[1]; pill.style.color = s[2];
+  document.getElementById('pilltx').textContent = '시장 신호 ' + s[3] + (g && g.intraday ? ' · 장중' : '');
+  document.getElementById('ts').textContent = D.label || D.ts;
+  if (tg) tg.setHeaderColor && tg.setHeaderColor('#ffffff');
+
+  const age = (Date.now() - new Date(D.ts.replace(' ', 'T') + ':00+09:00')) / 36e5;
+  let h = age > 80 ? `<div class="warn">마지막 자료가 ${D.ts} 입니다. 봇이 꺼져 있었거나 업로드가 실패했을 수 있습니다.</div>` : '';
+
+  h += `<section><div class="hd"><h2 style="color:var(--ink2)">오늘 할 일</h2><span class="small">${g ? s[3] + ' ' + g.days + '일째' : ''}</span></div>`;
+  h += g ? `<p class="big">${HEAD[st]}</p><ul class="g">${g.guide.map(x => `<li>${esc(x)}</li>`).join('')}</ul>
+        <div class="grid2">${idxTile('코스피', g.ks)}${idxTile('코스닥', g.kq)}</div>`
+       : `<p class="empty">시장 신호 자료 없음</p>`;
+  h += `</section>`;
+
+  const groups = ['list','vacant','base'].filter(k => D.watch.some(w => w.group === k));
+  if (!groups.includes(tab)) tab = groups[0] || 'list';
+  const lab = k => GRP[k] || (st === 'closed' ? '관찰 목록' : '매수 후보');
+  const rows = D.watch.filter(w => w.group === tab).sort((a, b) => (b.rs || 0) - (a.rs || 0));
+  h += `<section style="gap:4px"><div class="hd" style="padding-bottom:6px"><h2>종목 <span class="small">${st === 'closed' ? '· 매수 아님' : ''}</span></h2><span class="small">${D.watch.length}종목</span></div>`;
+  if (groups.length > 1) h += `<div class="tabs" style="padding-bottom:8px">${groups.map(k => `<button data-k="${k}" class="${k === tab ? 'on' : ''}">${lab(k)} ${D.watch.filter(w => w.group === k).length}</button>`).join('')}</div>`;
+  h += rows.length ? rows.map(w => `<div class="row"><span class="rs">${w.rs == null ? '-' : Math.round(w.rs)}</span>
+      <div class="nm"><b>${esc(w.name)}</b><span>${esc([w.sector, w.d20 == null ? '' : '20일선 ' + pct(w.d20, 0), ...(w.tags || [])].filter(Boolean).join(' · '))}</span></div>
+      <span class="px">${w.close == null ? '' : Math.round(w.close).toLocaleString('ko-KR')}</span></div>`).join('')
+    : `<p class="empty">오늘 목록 없음</p>`;
+  h += `<p class="small" style="margin:8px 0 0">종목 이름을 채팅에 보내면 매수 전 점검 카드가 옵니다</p></section>`;
+
+  const m = D.month;
+  if (m) {
+    const r = m.n ? m.bad / m.n : 0;
+    h += `<section style="gap:10px"><h2>이번 달 규칙 <span class="small">${esc(m.period)}</span></h2>
+      <div style="display:flex;align-items:baseline;gap:8px"><span style="font-size:28px;font-weight:800">${m.bad}건</span>
+      <span class="small">규칙 밖 매매 · 완료 ${m.n}건 중 · 목표 0건</span></div>
+      <div class="track"><div style="width:${Math.round(r * 100)}%"></div></div>
+      <p class="small" style="margin:0">3개월 동안 거의 없으면 종목 계좌 비중 늘리기 검토</p></section>`;
+  }
+  const main = document.getElementById('main'); main.innerHTML = h;
+  main.querySelectorAll('.tabs button').forEach(b => b.onclick = () => { tab = b.dataset.k; render(); });
+}
+
+fetch('data.json?t=' + Date.now(), {cache: 'no-store'}).then(r => r.json()).then(j => { D = j; D.watch = D.watch || []; render(); })
+  .catch(e => { document.getElementById('main').innerHTML = `<div class="warn">자료를 불러오지 못했습니다 (${esc(e.message)})</div>`; document.getElementById('ts').textContent = '-'; });
+</script>
+</body>
+</html>
