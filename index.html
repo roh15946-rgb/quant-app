@@ -105,8 +105,10 @@ const SIG = {open:['#16a34a','초록'], select:['#e8a317','노랑'], closed:['#d
 const SIGTX = {open:'#16a34a', select:'#b07800', closed:'#d92d20'};
 const HEAD = {open:'매수 가능', select:'선별 매수', closed:'종목 신규 매수 안 함'};
 const GRP = {vacant:'수급 빈집', base:'장기선 안착'};
+const DEMO = /\/demo\//.test(location.pathname);   // 11-29 체험용: 보유·기록 탭 없음, PC 조회 없음
 const TABS = {home:['홈','M3 11l9-7 9 7v9a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z'], stocks:['종목','M4 5h16M4 12h16M4 19h10'],
               market:['시장','M4 19l5-6 4 3 7-9'], hold:['보유','M4 7h16v12H4zM8 7V5h8v2'], record:['기록','M6 3h9l3 3v15H6zM9 11h6M9 15h6']};
+if (DEMO) { delete TABS.hold; delete TABS.record; }
 const MA = [[5,'#5ac8fa'],[10,'#f5a77a'],[20,'#f2c200'],[50,'#22a55b'],[120,'#9aa0a6'],[150,'#2f6bff'],[200,'#e5352b']];
 const VMA = [[5,'#7fb2e5'],[20,'#f5a623']];
 const FOR = '#ff9f1a', INS = '#8b5cf6', ENVU = '#e5352b', ENVD = '#14b8a6', AHEAD = 25;
@@ -120,7 +122,8 @@ const LS = {get(k, d) { try { const v = localStorage.getItem(k); return v == nul
 // ── 암호화 자료 읽기 (열쇠 = 주소의 k=, 이 기기에 기억)
 let KEY = null;
 (() => { const m = location.href.match(/[?&#]k=([A-Za-z0-9_-]{20,})/);
-  try { if (m) localStorage.setItem('qk', m[1]); KEY = m ? m[1] : localStorage.getItem('qk'); } catch (e) { KEY = m && m[1]; } })();
+  const lk = DEMO ? 'qkd' : 'qk';
+  try { if (m) localStorage.setItem(lk, m[1]); KEY = m ? m[1] : localStorage.getItem(lk); } catch (e) { KEY = m && m[1]; } })();
 const b64 = s => Uint8Array.from(atob(s.replace(/-/g, '+').replace(/_/g, '/') + '='.repeat((4 - s.length % 4) % 4)), c => c.charCodeAt(0));
 async function load(path) {
   const r = await fetch(path + '?t=' + Date.now(), {cache: 'no-store'});
@@ -228,7 +231,7 @@ function bindSearch(root) {
         const x = top.find(t => t.code === d.dataset.c); box.hidden = true; inp.blur();
         const go = () => openDetail([{code: x.code, name: x.name}], 0, '검색');
         if (x.has || API) go();
-        else apiReady().then(ok => ok ? go() : sheet(`<b style="font-size:17px">${esc(x.name)}</b><p class="guide">PC 조회 창구에 연결되지 않았습니다. PC와 봇이 켜져 있는지 확인한 뒤 앱을 닫았다가 다시 열어 주세요.</p>`));
+        else apiReady().then(ok => ok ? go() : sheet(`<b style="font-size:17px">${esc(x.name)}</b><p class="guide">${DEMO ? '체험판에서는 미리 올려 둔 종목만 볼 수 있습니다.' : 'PC 조회 창구에 연결되지 않았습니다. PC와 봇이 켜져 있는지 확인한 뒤 앱을 닫았다가 다시 열어 주세요.'}</p>`));
       });
     };
     inp.addEventListener('input', run); inp.addEventListener('compositionend', run);
