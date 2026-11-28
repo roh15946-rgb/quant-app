@@ -108,8 +108,29 @@ function render() {
   main.querySelectorAll('.tabs button').forEach(b => b.onclick = () => { tab = b.dataset.k; render(); });
 }
 
-fetch('data.json?t=' + Date.now(), {cache: 'no-store'}).then(r => r.json()).then(j => { D = j; D.watch = D.watch || []; render(); })
-  .catch(e => { document.getElementById('main').innerHTML = `<div class="warn">자료를 불러오지 못했습니다 (${esc(e.message)})</div>`; document.getElementById('ts').textContent = '-'; });
+// 11-28 암호화 자료: 열쇠는 주소의 k= (텔레그램 버튼) → 이 기기에 기억
+function getKey() {
+  const m = location.href.match(/[?&#]k=([A-Za-z0-9_-]{20,})/);
+  try { if (m) localStorage.setItem('qk', m[1]); return m ? m[1] : localStorage.getItem('qk'); } catch (e) { return m && m[1]; }
+}
+const b64 = s => Uint8Array.from(atob(s.replace(/-/g, '+').replace(/_/g, '/') + '='.repeat((4 - s.length % 4) % 4)), c => c.charCodeAt(0));
+async function decrypt(j, k) {
+  const key = await crypto.subtle.importKey('raw', b64(k), 'AES-GCM', false, ['decrypt']);
+  const pt = await crypto.subtle.decrypt({name: 'AES-GCM', iv: b64(j.iv)}, key, b64(j.ct));
+  return JSON.parse(new TextDecoder().decode(pt));
+}
+function fail(msg) { document.getElementById('main').innerHTML = `<div class="warn">${msg}</div>`; document.getElementById('ts').textContent = '-'; }
+(async () => {
+  try {
+    let j = await (await fetch('data.json?t=' + Date.now(), {cache: 'no-store'})).json();
+    if (j.ct) {
+      const k = getKey();
+      if (!k) return fail('잠긴 자료입니다. 텔레그램의 \'앱\' 버튼으로 열어 주세요.');
+      try { j = await decrypt(j, k); } catch (e) { return fail('열쇠가 맞지 않습니다. 텔레그램에서 /app 을 보내 새 버튼으로 열어 주세요.'); }
+    }
+    D = j; D.watch = D.watch || []; render();
+  } catch (e) { fail(`자료를 불러오지 못했습니다 (${esc(e.message)})`); }
+})();
 </script>
 </body>
 </html>
