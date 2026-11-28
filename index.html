@@ -78,6 +78,7 @@ nav button.on{color:var(--ink);font-weight:700}
 .legend span{cursor:pointer;font-weight:700}.legend span.off{opacity:.3;text-decoration:line-through}
 .cw{position:relative;height:340px}#c1{position:absolute;inset:0}#c3{height:120px}
 .lab{font-size:12px;font-weight:700;color:var(--ink3);margin:10px 4px 2px;display:flex;justify-content:space-between}
+#bc{position:absolute;right:4px;top:2px;z-index:4;font-size:10.5px;font-weight:700;color:var(--ink2);background:var(--card);border:1px solid var(--line);border-radius:6px;padding:1px 6px;pointer-events:none}
 .pz{position:absolute;right:0;top:0;bottom:16%;width:60px;z-index:4;touch-action:none}
 #tip{display:none;position:absolute;top:4px;z-index:5;width:186px;background:color-mix(in srgb,var(--card) 95%,transparent);border:1px solid var(--line);border-radius:14px;padding:9px 11px;font-size:11.5px;line-height:1.45;box-shadow:0 6px 20px rgba(0,0,0,.18);pointer-events:none;font-variant-numeric:tabular-nums}
 #tip .d{font-weight:800;font-size:12px;margin-bottom:2px}#tip .g{font-weight:700;color:var(--ink3);margin-top:5px;font-size:11px}
@@ -390,8 +391,8 @@ function renderDetail() {
       <div class="chips">${TF.map(([k, t]) => `<button class="chip ${D.tf === k ? 'on' : ''}" data-tf="${k}">${t}</button>`).join('')}</div>
       <span class="small" style="font-size:11px">이름을 누르면 켜기·끄기</span></div>
       <div class="legend" id="legend"></div>
-      <div class="small" style="margin:0 4px 6px;font-size:11.5px">꾹 누르면 그날 정보 · 오른쪽 가격 칸을 위아래로 끌면 확대·축소(두 번 누르면 원래대로) · 옆으로 끌기</div>
-      <div class="cw"><div id="c1"></div><div class="pz" id="pz"></div><div id="tip"></div></div>
+      <div class="small" style="margin:0 4px 6px;font-size:11.5px">꾹 누르면 그날 정보 · 오른쪽 가격 칸을 아래로 끌면 기간 늘리기·위로 끌면 줄이기(두 번 누르면 원래대로) · 옆으로 끌기</div>
+      <div class="cw"><div id="c1"></div><div class="pz" id="pz"></div><div id="bc"></div><div id="tip"></div></div>
       <div class="lab"><span><i style="display:inline-block;width:10px;height:3px;background:${FOR};vertical-align:middle"></i> 외국인 <i style="display:inline-block;width:10px;height:3px;background:${INS};vertical-align:middle;margin-left:6px"></i> 기관 · 누적 순매수 (${{d: '120일', w: '26주', m: '월봉 없음', y: '년봉 없음'}[D.tf]})</span><span>억 원</span></div>
       <div id="c3"></div><div class="grid2" id="fsum" style="margin-top:8px"></div>
       <div class="credit">차트: <a href="https://www.tradingview.com/" target="_blank" rel="noopener">TradingView Lightweight Charts</a></div></div>
@@ -462,7 +463,7 @@ function chart() {
   else if (per === 'm' || per === 'y') { const mb = SRC.mbars && SRC.mbars.length ? SRC.mbars.map(toObj) : agg(data, 'm'); data = per === 'm' ? mb : agg(mb, 'y'); }
   const calc = compute(data, per); D.data = data; D.calc = calc;
   const mk = (el, tv) => LC.createChart(el, Object.assign(theme(), {autoSize: true, handleScale: {axisPressedMouseMove: {time: true, price: true}, axisDoubleClickReset: true, pinch: true, mouseWheel: true},
-    handleScroll: {horzTouchDrag: true, vertTouchDrag: false}, rightPriceScale: {borderVisible: false}, timeScale: {borderVisible: false, visible: tv, rightOffset: 2, barSpacing: 6},
+    handleScroll: {horzTouchDrag: true, vertTouchDrag: false}, rightPriceScale: {borderVisible: false}, timeScale: {borderVisible: false, visible: tv, rightOffset: 2, barSpacing: 6, minBarSpacing: 0.3},
     localization: {priceFormatter: p => Math.abs(p) >= 1000 ? Math.round(p).toLocaleString('ko-KR') : (Math.round(p * 10) / 10).toString(), dateFormat: 'yy-MM-dd'}}));
   const c1 = mk(document.getElementById('c1'), IX), c3 = IX ? null : mk(document.getElementById('c3'), true); D.c1 = c1; D.c3 = c3;
   D.pz = 1;
@@ -480,12 +481,11 @@ function chart() {
   const up = css('--up'), dn = css('--down');
   S.candle = c1.addCandlestickSeries({autoscaleInfoProvider: zp, borderVisible: false, upColor: up, downColor: dn, wickUpColor: up, wickDownColor: dn});
   c1.priceScale('right').applyOptions({scaleMargins: {top: 0.06, bottom: 0.2}});
-  const pz = document.getElementById('pz');   // 11-28 한 손 가격 확대·축소 (키움식: 아래로 끌면 줄어듦, 위로 끌면 커짐)
-  if (pz) { let y0 = null, z0 = 1, lastTap = 0;
-    const redraw = () => { const p = c1.priceScale('right'); p.applyOptions({autoScale: false}); p.applyOptions({autoScale: true}); };
-    pz.onpointerdown = e => { const now = Date.now(); if (now - lastTap < 300) { D.pz = 1; redraw(); lastTap = 0; return; } lastTap = now;
-      y0 = e.clientY; z0 = D.pz; pz.setPointerCapture(e.pointerId); e.preventDefault(); };
-    pz.onpointermove = e => { if (y0 == null) return; D.pz = Math.min(6, Math.max(0.15, z0 * Math.exp((e.clientY - y0) / 150))); redraw(); e.preventDefault(); };
+  const pz = document.getElementById('pz');   // 11-28 한 손 기간 조절 (키움식: 아래로 끌면 보이는 기간이 늘고, 위로 끌면 줄어듦)
+  if (pz) { let y0 = null, s0 = 6, lastTap = 0; const ts = c1.timeScale();
+    pz.onpointerdown = e => { const now = Date.now(); if (now - lastTap < 300) { ts.applyOptions({barSpacing: 6}); ts.scrollToRealTime(); lastTap = 0; return; } lastTap = now;
+      y0 = e.clientY; s0 = ts.options().barSpacing; pz.setPointerCapture(e.pointerId); e.preventDefault(); };
+    pz.onpointermove = e => { if (y0 == null) return; ts.applyOptions({barSpacing: Math.min(50, Math.max(0.3, s0 * Math.exp(-(e.clientY - y0) / 90)))}); e.preventDefault(); };
     pz.onpointerup = pz.onpointercancel = () => { y0 = null; }; }
   if (!IX) { S.cf = c3.addLineSeries({color: FOR, lineWidth: 2, priceLineVisible: false}); S.ci = c3.addLineSeries({color: INS, lineWidth: 2, priceLineVisible: false}); }
   const T = calc.times, n = data.length, ser = (arr, on) => T.map((t, i) => on && arr[i] != null ? {time: t, value: arr[i]} : {time: t});
@@ -504,11 +504,17 @@ function chart() {
   apply();
   if (!IX) { S.cf.setData(T.map((t, i) => calc.cum[i] ? {time: t, value: Math.round(calc.cum[i][0])} : {time: t}));
     S.ci.setData(T.map((t, i) => calc.cum[i] ? {time: t, value: Math.round(calc.cum[i][1])} : {time: t})); }
-  const show = {d: 120, w: 52, m: 60, y: 40}[per], from = Math.max(0, n - show); let hi = from, lo = from;
-  for (let i = from; i < n; i++) { if (data[i].high > data[hi].high) hi = i; if (data[i].low < data[lo].low) lo = i; }
-  const pc = (a, b) => `(${a / b - 1 >= 0 ? '+' : ''}${((a / b - 1) * 100).toFixed(2)}%)`, last = data[n - 1].close;
-  S.candle.setMarkers([{time: data[hi].time, position: 'aboveBar', color: up, shape: 'arrowDown', text: `최고 ${fmt(data[hi].high)} ${pc(last, data[hi].high)}`},
-                       {time: data[lo].time, position: 'belowBar', color: dn, shape: 'arrowUp', text: `최저 ${fmt(data[lo].low)} ${pc(last, data[lo].low)}`}].sort((a, b) => a.time < b.time ? -1 : 1));
+  const show = {d: 120, w: 52, m: 60, y: 40}[per];
+  const pc = (a, b) => `${a / b - 1 >= 0 ? '+' : ''}${((a / b - 1) * 100).toFixed(2)}%`, last = data[n - 1].close;
+  const md = t => (typeof t === 'string' ? t : '').slice(5).replace('-', '/');
+  const bc = document.getElementById('bc'); let raf = 0;
+  const hilo = r => {   // 11-28 키움식: 보이는 구간의 최고·최저 + 지금 가격과의 차이, 보이는 봉 개수
+    if (!r) return; const f = Math.max(0, Math.ceil(r.from)), t = Math.min(n - 1, Math.floor(r.to)); if (t < f) return;
+    let hi = f, lo = f; for (let i = f; i <= t; i++) { if (data[i].high > data[hi].high) hi = i; if (data[i].low < data[lo].low) lo = i; }
+    S.candle.setMarkers([{time: data[hi].time, position: 'aboveBar', color: up, shape: 'arrowDown', text: `최고 ${fmt(data[hi].high)}(${pc(last, data[hi].high)}, ${md(data[hi].time)})`},
+                         {time: data[lo].time, position: 'belowBar', color: dn, shape: 'arrowUp', text: `최저 ${fmt(data[lo].low)}(${pc(last, data[lo].low)}, ${md(data[lo].time)})`}].sort((a, b) => a.time < b.time ? -1 : 1));
+    if (bc) bc.textContent = (t - f + 1) + '개'; };
+  c1.timeScale().subscribeVisibleLogicalRangeChange(r => { cancelAnimationFrame(raf); raf = requestAnimationFrame(() => hilo(r)); });
   const CH = IX ? [c1] : [c1, c3];
   CH.forEach(c => c.timeScale().setVisibleLogicalRange({from: Math.max(-2, n - show), to: n + (per === 'd' ? 12 : per === 'y' ? 4 : 8)}));
   let lock = false;
@@ -608,8 +614,8 @@ function renderIndex() {
     <div class="ccard"><div style="display:flex;justify-content:space-between;align-items:center;padding:0 4px">
       <div class="chips">${TF.map(([k, t]) => `<button class="chip ${D.tf === k ? 'on' : ''}" data-tf="${k}">${t}</button>`).join('')}</div>
       <span class="small" style="font-size:11px">이름을 누르면 켜기·끄기</span></div>
-      <div class="legend" id="legend"></div><div class="small" style="margin:0 4px 6px;font-size:11.5px">꾹 누르면 그날 정보 · 오른쪽 가격 칸을 위아래로 끌면 확대·축소(두 번 누르면 원래대로) · 옆으로 끌기</div>
-      <div class="cw" style="height:380px"><div id="c1"></div><div class="pz" id="pz"></div><div id="tip"></div></div>
+      <div class="legend" id="legend"></div><div class="small" style="margin:0 4px 6px;font-size:11.5px">꾹 누르면 그날 정보 · 오른쪽 가격 칸을 아래로 끌면 기간 늘리기·위로 끌면 줄이기(두 번 누르면 원래대로) · 옆으로 끌기</div>
+      <div class="cw" style="height:380px"><div id="c1"></div><div class="pz" id="pz"></div><div id="bc"></div><div id="tip"></div></div>
       <div class="credit">차트: <a href="https://www.tradingview.com/" target="_blank" rel="noopener">TradingView Lightweight Charts</a></div></div>
     ${D.ix.flow && D.ix.flow.length ? '<section id="ixf"></section>' : (D.ix.code ? '<p class="small" style="padding:0 20px">투자자별 수급 자료 없음 (다음 마감 뒤)</p>' : '')}`;
   el.querySelector('[data-back]').onclick = () => closeDetail();
