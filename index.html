@@ -334,13 +334,14 @@ function spark(vals, opt = {}) {
   const ref = (opt.ref || []).map(([y, c]) => `<line x1="0" x2="${W}" y1="${sy(y)}" y2="${sy(y)}" stroke="${c}" stroke-dasharray="3 3" stroke-width="1"/>`).join('');
   return `<svg viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" style="width:100%;height:${H}px;display:block;margin-top:8px">${ref}<path d="${d}" fill="none" stroke="${opt.c || 'var(--down)'}" stroke-width="2" vector-effect="non-scaling-stroke"/></svg>`;
 }
-const card = (title, head, body) => `<section><div style="display:flex;justify-content:space-between;align-items:baseline"><b style="font-size:15px">${title}</b>${head ? `<span class="small">${head}</span>` : ''}</div>${body}</section>`;
+const card = (title, head, body, key) => `<section${key ? ` data-ch="${key}" style="cursor:pointer"` : ''}><div style="display:flex;justify-content:space-between;align-items:baseline"><b style="font-size:15px">${title}</b>${head ? `<span class="small">${head}</span>` : ''}</div>${body}</section>`;
 const eok = v => v == null ? '-' : (v > 0 ? '+' : v < 0 ? '−' : '') + Math.abs(Math.round(v)).toLocaleString('ko-KR');
 const sgn = v => `<span style="color:${v > 0 ? 'var(--up)' : v < 0 ? 'var(--down)' : 'var(--ink3)'}">${eok(v)}</span>`;
 
 function vMarket() {
   if (!TD.mkt && !TE.mkt) return tabData('mkt', vMarket);
   if (TE.mkt) return tabErr('mkt', '시장');
+  const CHS = {};
   const M = TD.mkt, GR = M.gate || [], G = GR.map(r => [r[0], gst(r)]).filter(r => r[1]), todo = [];
   let h = hdr('시장', `<span class="small">${esc(M.ts)}</span>`);
   if (G.length) {
@@ -348,19 +349,19 @@ function vMarket() {
     const ix = (n, c, m) => `<div class="tile"><div class="small">${n}</div><b>${fmt(c)}</b><div style="font-size:12.5px;font-weight:700;color:${c >= m ? 'var(--up)' : 'var(--down)'}">20일선 ${fmt(m)} · ${pct(c / m - 1)}</div></div>`;
     h += card('시장 신호', `${run}거래일째`, `<div style="display:flex;align-items:center;gap:10px;margin-top:10px"><span style="width:14px;height:14px;border-radius:50%;background:${GCOL(last)}"></span><b style="font-size:20px;color:${SIGTX[last]}">${HEAD[last]}</b></div>
       <div style="display:flex;gap:8px;margin-top:12px">${ix('코스피', L[1], L[2])}${ix('코스닥', L[3], L[4])}</div>
-      <div style="display:flex;gap:2px;margin-top:12px">${G.slice(-60).map(x => `<span style="flex:1;height:14px;border-radius:3px;background:${GCOL(x[1])}"></span>`).join('')}</div>`);
+`);
   }
   if (M.fg && M.fg.length) {
     const f = M.fg[M.fg.length - 1][1], lab = f <= 25 ? '극단적 공포' : f <= 45 ? '공포' : f <= 55 ? '중립' : f <= 75 ? '탐욕' : '극단적 탐욕';
-    h += card('공포·탐욕', M.fg[M.fg.length - 1][0].slice(5), `<div style="margin-top:8px"><b style="font-size:26px">${Math.round(f)}</b> <span style="font-weight:700;color:${f <= 30 ? 'var(--down)' : f >= 70 ? 'var(--up)' : 'var(--ink2)'}">${lab}</span></div><div id="m_fg" style="height:150px;margin-top:6px"></div>`);
-    todo.push(() => mini('m_fg', [{d: M.fg, c: css('--down')}], {refs: [[30, css('--down')], [70, css('--up')]], show: 120, fmt: p => Math.round(p)}));
+    h += card('공포·탐욕', M.fg[M.fg.length - 1][0].slice(5), `<div style="margin-top:8px"><b style="font-size:26px">${Math.round(f)}</b> <span style="font-weight:700;color:${f <= 30 ? 'var(--down)' : f >= 70 ? 'var(--up)' : 'var(--ink2)'}">${lab}</span></div>` + spark(M.fg.slice(-120).map(x => x[1]), {lo: 0, hi: 100, ref: [[30, 'var(--down)'], [70, 'var(--up)']]}), 'fg');
+    CHS.fg = ['공포·탐욕', [{d: M.fg, c: css('--down')}], {refs: [[30, css('--down')], [70, css('--up')]], show: 120, fmt: p => Math.round(p)}];
   }
   if (M.updown) {
     const rows = [['K200', '코스피200', '#f04452'], ['KQ150', '코스닥150', '#3182f6']].filter(([k]) => M.updown[k] && M.updown[k].length);
     if (rows.length) {
       h += card('상승 종목 거래량 비율', '', `<div style="display:flex;gap:8px;margin-top:10px">${rows.map(([k, n, c]) => { const a = M.updown[k], t = a[a.length - 1][1];
-        return `<div class="tile"><div class="small"><span style="color:${c}">●</span> ${n}</div><b style="color:${t >= 50 ? 'var(--up)' : 'var(--down)'}">${t}%</b></div>`; }).join('')}</div><div id="m_ud" style="height:150px;margin-top:8px"></div>`);
-      todo.push(() => mini('m_ud', rows.map(([k, n, c]) => ({d: M.updown[k], c, w: 1.5})), {refs: [[50, css('--ink3')]], fmt: p => Math.round(p) + '%'}));
+        return `<div class="tile"><div class="small"><span style="color:${c}">●</span> ${n}</div><b style="color:${t >= 50 ? 'var(--up)' : 'var(--down)'}">${t}%</b></div>`; }).join('')}</div>` + spark(M.updown[rows[0][0]].map(x => x[1]), {lo: 0, hi: 100, h: 40, ref: [[50, 'var(--ink3)']], c: 'var(--ink2)'}), 'ud');
+      CHS.ud = ['상승 종목 거래량 비율', rows.map(([k, n, c]) => ({d: M.updown[k], c, w: 1.5})), {refs: [[50, css('--ink3')]], fmt: p => Math.round(p) + '%'}];
     }
   }
   if (M.flow) {
@@ -371,13 +372,15 @@ function vMarket() {
   }
   if (M.credit && M.credit.length > 20) {
     const c = M.credit, l = c[c.length - 1], p = c[c.length - 21];
-    h += card('신용융자 잔고', l[0].slice(5), `<div style="margin-top:8px"><b style="font-size:22px">${l[1].toFixed(1)}조</b> <span style="font-weight:700;color:${l[1] >= p[1] ? 'var(--up)' : 'var(--down)'}">${pct(l[1] / p[1] - 1)}</span> <span class="small">20일</span></div><div id="m_cr" style="height:150px;margin-top:6px"></div>`);
-    todo.push(() => mini('m_cr', [{d: c.map(x => [x[0], x[1]]), c: css('--ink2')}], {fmt: p => p.toFixed(1) + '조'}));
+    h += card('신용융자 잔고', l[0].slice(5), `<div style="margin-top:8px"><b style="font-size:22px">${l[1].toFixed(1)}조</b> <span style="font-weight:700;color:${l[1] >= p[1] ? 'var(--up)' : 'var(--down)'}">${pct(l[1] / p[1] - 1)}</span> <span class="small">20일</span></div>` + spark(c.map(x => x[1]), {c: 'var(--ink2)'}), 'cr');
+    CHS.cr = ['신용융자 잔고', [{d: c.map(x => [x[0], x[1]]), c: css('--ink2')}], {fmt: p => p.toFixed(1) + '조'}];
   }
   if (MACRO && MACRO.items) h += card('시장 지표', '', `<div class="mtiles" style="margin-top:10px">${MACRO.items.map(x => `<div class="mtile" data-mk="${esc(x.key)}"><div class="small">${esc(x.name)}</div><b>${x.rate ? x.close.toFixed(2) + '%' : x.close.toLocaleString('ko-KR', {maximumFractionDigits: x.close < 100 ? 2 : 0})}</b></div>`).join('')}</div>`);
   page(h + '<div style="height:16px"></div>');
   todo.forEach(f => f());
   document.querySelectorAll('[data-mk]').forEach(b => b.onclick = () => openIndex(b.dataset.mk, 'macro/' + b.dataset.mk + '.json'));
+  document.querySelectorAll('[data-ch]').forEach(b => b.onclick = () => { const c = CHS[b.dataset.ch]; if (!c) return;
+    sheet(`<b style="font-size:17px">${c[0]}</b><div id="sh_ch" style="height:320px;margin-top:10px"></div>`); SHC = mini('sh_ch', c[1], Object.assign({}, c[2])); });
 }
 
 function vHold() {
@@ -521,7 +524,8 @@ let D = {list: [], i: 0, label: '', tf: 'd', s: null, c1: null, c3: null, S: {},
 function killCharts() { [D.c1, D.c3, D.c4].forEach(c => c && c.remove()); D.c1 = D.c3 = D.c4 = null; }
 function closeDetail(quiet) { document.getElementById('detail').style.display = 'none'; document.body.style.overflow = ''; closeSheet();
   killCharts(); if (tg && tg.BackButton) tg.BackButton.hide(); if (!quiet && cur === 'stocks') vStocks(); }
-function closeSheet() { document.querySelectorAll('.sheet,.dim').forEach(x => x.remove()); }
+let SHC = null;
+function closeSheet() { if (SHC) { try { SHC.remove(); } catch (e) {} MINI = MINI.filter(x => x !== SHC); SHC = null; } document.querySelectorAll('.sheet,.dim').forEach(x => x.remove()); }
 function sheet(h) { closeSheet(); const d = document.createElement('div'); d.className = 'dim'; d.onclick = closeSheet; const s = document.createElement('div'); s.className = 'sheet'; s.innerHTML = h; document.body.append(d, s); }
 if (tg && tg.BackButton) tg.BackButton.onClick(closeDetail);
 async function openDetail(list, i, label) {
