@@ -420,6 +420,22 @@ function vHold() {
 
 let PERF = LS.get('perf_p', 'ytd');
 function perfHTML(RC) {
+  const A = RC.acct, PK = A && A.per && A.per[PERF];
+  if (A && A.pts && A.pts.length > 3 && PK) {   // 키움 계좌 수익 (kt00016) — 키움 앱과 같은 계산
+    const g = (TD.mkt && TD.mkt.gate) || [], km = {}, qm = {}; g.forEach(r => { km[r[0]] = r[1]; qm[r[0]] = r[3]; });
+    const fs = `${PK.fr.slice(0, 4)}-${PK.fr.slice(4, 6)}-${PK.fr.slice(6)}`, P = A.pts, i0 = P.findIndex(x => x[0] >= fs), W = P.slice(Math.max(0, i0));
+    const s0 = i0 > 0 ? P[i0 - 1][1] : 0, base = PK.base || 1, my = W.map(x => [x[0], (x[1] - s0) / base * 100]);
+    const dk = Object.keys(km).filter(d => d >= fs).sort(), k0 = km[Object.keys(km).filter(d => d < fs).sort().pop()] || km[dk[0]], q0 = qm[Object.keys(qm).filter(d => d < fs).sort().pop()] || qm[dk[0]];
+    const ks = dk.map(d => [d, (km[d] / k0 - 1) * 100]), qs = dk.filter(d => qm[d]).map(d => [d, (qm[d] / q0 - 1) * 100]);
+    const pv = v => v == null ? '-' : (v >= 0 ? '+' : '−') + Math.abs(v).toFixed(2) + '%', lp = a => a && a.length ? a[a.length - 1][1] : null, pnl = PK.prft || 0;
+    PERFD = {my, ks, qs};
+    const last = W.length ? W[W.length - 1][0] : '';
+    return `<section><div style="display:flex;align-items:baseline;gap:8px"><b style="font-size:17px">누적손익</b><b style="font-size:22px;color:${pnl >= 0 ? 'var(--up)' : 'var(--down)'}">${pnl >= 0 ? '+' : '−'}${fmt(Math.abs(pnl))}원</b></div>
+      <div class="small" style="margin-top:2px">${fs.replace(/-/g, '.')} ~ ${last.replace(/-/g, '.')} <b style="color:${pnl >= 0 ? 'var(--up)' : 'var(--down)'}">${pv(PK.rt)}</b></div>
+      <div style="display:flex;gap:14px;margin-top:10px;font-size:13px;font-weight:600"><span><span style="color:#3b4fd9">●</span> 내 계좌</span><span><span style="color:#e0709a">●</span> 코스피 ${pv(lp(ks))}</span><span><span style="color:#5cbf86">●</span> 코스닥 ${pv(lp(qs))}</span></div>
+      <div id="r_perf" style="height:230px;margin-top:8px"></div>
+      <div class="seg" style="margin-top:8px">${[['1y', '1년'], ['ytd', '올해'], ['6m', '6개월'], ['3m', '3개월'], ['1m', '1개월']].map(([k, t]) => `<button class="${PERF === k ? 'on' : ''}" data-perf="${k}">${t}</button>`).join('')}</div></section>`;
+  }
   const E = RC.equity; if (!E || E.length < 5) return '';
   const g = (TD.mkt && TD.mkt.gate) || [], km = {}, qm = {}; g.forEach(r => { km[r[0]] = r[1]; qm[r[0]] = r[3]; });
   const last = E[E.length - 1][0], ld = new Date(last), from = {'1y': new Date(ld.getFullYear() - 1, ld.getMonth(), ld.getDate()), ytd: new Date(ld.getFullYear(), 0, 1),
@@ -556,6 +572,43 @@ function bindHead() {
 }
 function go(d) { if (D.list.length < 2) return; D.i = (D.i + d + D.list.length) % D.list.length; killCharts(); loadStock(); }
 
+// ── 11-28 종목 분석 (an/<코드>.json: 실적·공시·재무·가치·사업·리스크)
+const AN = {}; let ANK = LS.get('an_k', 'fund');
+function anBars(rows, lab) {
+  const v = rows.filter(r => r[2] != null).slice(-8); if (!v.length) return '';
+  const mx = Math.max(...v.map(r => Math.abs(r[2]))) || 1;
+  return `<div class="small" style="margin:12px 0 6px">${lab} 영업이익 · 억 원 · 흐린 막대 = 예상</div><div style="display:flex;align-items:flex-end;gap:6px;height:120px">${v.map(r => {
+    const h = Math.max(3, Math.abs(r[2]) / mx * 92), c = r[2] < 0 ? 'var(--down)' : 'var(--up)';
+    return `<div style="flex:1;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;height:100%"><span style="font-size:10px;color:var(--ink2);white-space:nowrap">${fmt(r[2])}</span>
+      <span style="width:100%;height:${h}px;border-radius:5px 5px 2px 2px;background:${c};opacity:${r[3] ? .3 : 1};margin-top:2px"></span><span style="font-size:10px;color:var(--ink3);margin-top:4px">${esc(String(r[0]).slice(2))}</span></div>`; }).join('')}</div>`;
+}
+function anBody(a, k) {
+  if (!a) return '<p class="empty">불러오는 중…</p>';
+  if (a._err) return `<p class="empty">${a._err}</p>`;
+  const html = t => t ? `<div class="antx" style="white-space:pre-wrap;font-size:14px;line-height:1.6">${t}</div>` : null;
+  const none = n => `<p class="empty">${n} 저장본이 없습니다. 텔레그램에서 종목 이름을 보내 [${n}] 버튼을 누르면 다음 자료 갱신 때부터 여기에 나옵니다.</p>`;
+  if (k === 'fund') { const f = a.fund; if (!f) return '<p class="empty">실적·컨센서스 자료가 없는 종목입니다 (ETF·신규 상장 등).</p>';
+    const s = f.s || {}, t = (n, v, sub) => `<div class="tile"><div class="small">${n}</div><b>${v}</b>${sub ? `<div class="small">${sub}</div>` : ''}</div>`;
+    return (f.tag ? `<div style="font-weight:700;margin-bottom:8px">${esc(f.tag[0])}</div>` : '') +
+      `<div style="display:flex;gap:8px">${t((s.q_label || '').slice(2) + ' 영업이익', s.q_op == null ? '-' : fmt(s.q_op) + '억', s.q_op_yoy == null ? '' : '전년 대비 ' + pct(s.q_op_yoy, 0))}${t((s.ye_label || '올해').slice(2) + ' 예상', s.ye_op == null ? '-' : fmt(s.ye_op) + '억', s.ye_op_growth == null ? '' : '전년 대비 ' + pct(s.ye_op_growth, 0))}</div>
+       <div style="display:flex;gap:8px;margin-top:8px">${t((s.qe_label || '다음 분기').slice(2) + ' 컨센서스', s.qe_op == null ? '-' : fmt(s.qe_op) + '억')}${t('컨센서스 30일 변화', s.rev30 == null ? '-' : pct(s.rev30, 0))}</div>` +
+      (f.sp ? `<p class="guide">${esc((s.q_label || '').slice(2))} 발표 전 컨센서스 ${fmt(f.sp[1])}억 대비 <b style="color:${f.sp[0] >= 0 ? 'var(--up)' : 'var(--down)'}">${pct(f.sp[0], 0)}</b> (${f.sp[0] >= 0.1 ? '서프라이즈' : f.sp[0] <= -0.1 ? '쇼크' : '부합'})</p>` : '') +
+      anBars(f.q || [], '분기') + anBars(f.a || [], '연간'); }
+  if (k === 'disc') return (a.disc && a.disc.length) ? a.disc.map(d => `<a href="${esc(d.url || '#')}" target="_blank" rel="noopener" style="display:flex;gap:10px;padding:9px 0;border-top:1px solid var(--line);color:var(--ink);text-decoration:none">
+      <span class="small" style="flex:none">${esc(d.date.slice(4, 6))}/${esc(d.date.slice(6, 8))}</span><span style="flex:1;font-size:14px">${d.tag ? `<b>${esc(d.tag)}</b> ` : ''}${esc(d.title || '')}</span></a>`).join('') : '<p class="empty">최근 90일 공시 없음</p>';
+  return html(a[k]) || none({fin: '재무 진단', val: '가치 평가', biz: '사업 분석', risk: '리스크 점검'}[k]);
+}
+function anDraw(code) {
+  const b = document.getElementById('anbox'); if (!b) return;
+  b.innerHTML = `<div style="font-size:15px;font-weight:700;margin-bottom:8px">종목 분석</div><div class="seg">${[['fund', '실적'], ['disc', '공시'], ['fin', '재무'], ['val', '가치'], ['biz', '사업'], ['risk', '리스크']].map(([k, t]) => `<button class="${ANK === k ? 'on' : ''}" data-an="${k}">${t}</button>`).join('')}</div><div style="margin-top:10px">${anBody(AN[code], ANK)}</div>`;
+  b.querySelectorAll('[data-an]').forEach(x => x.onclick = () => { ANK = x.dataset.an; LS.set('an_k', ANK); anDraw(code); });
+  b.querySelectorAll('.antx a').forEach(x => { x.target = '_blank'; x.rel = 'noopener'; });
+}
+function anLoad(code) {
+  if (AN[code]) return anDraw(code);
+  anDraw(code);
+  load('an/' + code + '.json').then(j => { AN[code] = j; }).catch(e => { AN[code] = {_err: e.message.indexOf('아직') >= 0 ? '분석 자료가 아직 없습니다. 다음 자료 갱신 뒤 생깁니다.' : errMsg(e)}; }).then(() => { if (D.s && D.s.code === code) anDraw(code); });
+}
 function renderDetail() {
   const s = D.s, el = document.getElementById('detail'), b = s.bars, n = b.length, L = b[n - 1], P = b[n - 2] || L, ch = L[4] / P[4] - 1, k = s.checks || {};
   const regs = s.regs || [], first = regs[0];
@@ -587,6 +640,7 @@ function renderDetail() {
       ${k.osc == null ? '' : `<span style="font-size:13px;font-weight:700;color:${k.vacant ? 'var(--down)' : 'var(--up)'}">${k.vacant ? '빈집' : '보유 중'} · ${k.osc.toFixed(2)}%</span>`}</div>
       <p class="small" style="margin:4px 0 8px">외국인+기관 120일 누적 순매수 ÷ 시가총액 · 0 아래 = 빈집 (아직 덜 산 상태)</p>
       ${s.osc && s.osc.length ? '<div id="c4"></div>' : '<p class="empty">수급 자료 없음 (다음 자료 갱신부터)</p>'}</section>
+    <section id="anbox"></section>
     <section><div style="font-size:15px;font-weight:700;margin-bottom:8px">내 메모 <span class="small" style="font-weight:500">· 이 폰에 저장</span></div>
       <textarea id="memo" placeholder="왜 봤는지 한 줄">${esc(LS.get('memo_' + s.code, ''))}</textarea></section>
     <div class="dnav"><button data-p>‹ 이전</button><span class="small">${esc(s.ts || '')} 자료</span><button data-n>다음 ›</button></div>`;
@@ -754,7 +808,7 @@ function chart() {
       <table class="ftab"><thead><tr><th>${per === 'w' ? '주' : '날짜'}</th><th>외국인</th><th>기관</th><th>합계</th><th>종가</th></tr></thead><tbody>${fl.slice(-60).reverse().map(x =>
       `<tr><td>${x.time.slice(2).replace(/-/g, '/')}</td><td>${c(x.frn)}</td><td>${c(x.ins)}</td><td>${c(x.frn + x.ins)}</td><td>${fmt(x.close)}</td></tr>`).join('')}</tbody></table>`);
   });
-  oscChart();
+  oscChart(); anLoad(s.code);
 }
 function oscChart() {
   const el = document.getElementById('c4'), o = D.s.osc; if (!el || !o || !o.length) return;
