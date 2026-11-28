@@ -52,7 +52,7 @@ section{margin:6px 16px;background:var(--card);border-radius:24px;padding:20px}
 .warn{margin:6px 16px;background:var(--warn);color:var(--rs);border-radius:16px;padding:12px 14px;font-size:13px}
 .empty{font-size:14px;color:var(--ink3);padding:8px 0}
 .mon{display:flex;justify-content:space-between;align-items:center}.mon b{font-size:30px;font-weight:800}
-nav{position:fixed;left:0;right:0;bottom:0;background:var(--card);border-top:1px solid var(--line);display:flex;justify-content:space-around;padding:6px 0 calc(10px + env(safe-area-inset-bottom));z-index:10}
+nav{position:fixed;left:0;right:0;bottom:0;background:var(--card);border-top:1px solid var(--line);display:flex;justify-content:space-around;padding:6px 0 calc(10px + env(safe-area-inset-bottom));z-index:30;height:calc(64px + env(safe-area-inset-bottom))}
 nav button{flex:1;border:0;background:none;display:flex;flex-direction:column;align-items:center;gap:3px;font-size:11px;color:var(--ink3);min-height:48px;justify-content:center}
 nav button.on{color:var(--ink);font-weight:700}
 .trow{display:flex;align-items:center;gap:12px;padding:12px 0;border-top:1px solid var(--line);touch-action:none;background:var(--card)}
@@ -62,7 +62,12 @@ nav button.on{color:var(--ink);font-weight:700}
 .sw::after{content:'';position:absolute;top:3px;left:3px;width:22px;height:22px;border-radius:50%;background:#fff;box-shadow:0 1px 2px rgba(0,0,0,.2);transition:left .15s}
 .sw.on{background:var(--on)}.sw.on::after{left:21px}
 /* 상세 */
-#detail{position:fixed;inset:0;background:var(--bg);z-index:20;overflow-y:auto;display:none}
+#detail{position:fixed;left:0;right:0;top:0;bottom:calc(64px + env(safe-area-inset-bottom));background:var(--bg);z-index:20;overflow-y:auto;display:none}
+.sheet{position:fixed;left:0;right:0;bottom:0;max-height:75vh;background:var(--card);border-radius:24px 24px 0 0;z-index:40;overflow-y:auto;padding:16px 20px calc(24px + env(safe-area-inset-bottom));box-shadow:0 -8px 30px rgba(0,0,0,.2)}
+.dim{position:fixed;inset:0;background:rgba(0,0,0,.35);z-index:35}
+.ftab{width:100%;border-collapse:collapse;font-size:13px;font-variant-numeric:tabular-nums}.ftab th{font-weight:600;color:var(--ink3);text-align:right;padding:6px 4px;position:sticky;top:-16px;background:var(--card)}.ftab th:first-child,.ftab td:first-child{text-align:left}.ftab td{text-align:right;padding:7px 4px;border-top:1px solid var(--line)}
+.srch{display:flex;gap:8px;margin:0 16px 8px}.srch input{flex:1;min-width:0;height:44px;border:0;border-radius:12px;background:var(--card);color:var(--ink);padding:0 14px;font:inherit;font-size:16px}
+#c4{height:150px}
 .dinfo{padding:2px 20px 10px;touch-action:pan-y;user-select:none}
 .dinfo .px{display:flex;align-items:baseline;gap:8px;margin-top:2px}.dinfo .px b{font-size:28px;font-weight:800}.dinfo .px span{font-size:16px;font-weight:700}
 .ccard{margin:6px 8px;background:var(--card);border-radius:24px;padding:14px 10px 10px}
@@ -142,7 +147,7 @@ function drawNav() {
   document.getElementById('nav').innerHTML = order.filter(k => !hidden.includes(k)).map(k => `<button data-tab="${k}" class="${k === cur ? 'on' : ''}">
     <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="${TABS[k][1]}"/></svg>${TABS[k][0]}</button>`).join('');
 }
-document.getElementById('nav').onclick = e => { const b = e.target.closest('button'); if (b) { cur = b.dataset.tab; LS.set('tab', cur); show(); } };
+document.getElementById('nav').onclick = e => { const b = e.target.closest('button'); if (b) { if (document.getElementById('detail').style.display === 'block') closeDetail(true); cur = b.dataset.tab; LS.set('tab', cur); show(); } };
 document.getElementById('page').addEventListener('click', e => {
   const a = e.target.closest('[data-act]'); if (!a) return;
   if (a.dataset.act === 'dark') { setDark(!document.documentElement.classList.contains('dark')); show(); }
@@ -163,7 +168,7 @@ function vHome() {
   let h = `<div class="hd"><h1>홈</h1><div class="r"><span class="small">${esc(D.label || D.ts)}</span><button class="ib" data-act="tabs" aria-label="탭 편집">${GEAR}</button><button class="ib" data-act="dark" aria-label="다크 모드">${MOON}</button></div></div>`;
   const age = (Date.now() - new Date(D.ts.replace(' ', 'T') + ':00+09:00')) / 36e5;
   if (age > 80) h += `<div class="warn">마지막 자료가 ${esc(D.ts)} 입니다. 봇이 꺼져 있었거나 업로드가 실패했을 수 있습니다.</div>`;
-  const tile = (n, x) => x ? `<div class="tile"><div class="small">${n}</div><b style="color:${x.above ? 'var(--up)' : 'var(--down)'}">20일선 ${pct(x.d)}</b></div>` : '';
+  const tile = (n, x) => x ? `<div class="tile" data-ix="${n === '코스피' ? 'kospi' : 'kosdaq'}" style="cursor:pointer"><div class="small">${n} ›</div><b style="color:${x.above ? 'var(--up)' : 'var(--down)'}">20일선 ${pct(x.d)}</b></div>` : '';
   h += `<section><div class="sig" style="color:${SIGTX[st] || 'var(--ink2)'}"><span class="dot" style="background:${s[0]}"></span>시장 신호 ${s[1]}${g ? ' · ' + g.days + '일째' : ''}${g && g.intraday ? ' · 장중' : ''}</div>`;
   h += g ? `<p class="big">오늘은<br>${HEAD[st]}</p><p class="guide">${g.guide.map(esc).join(' · ')}</p><div class="tiles">${tile('코스피', g.ks)}${tile('코스닥', g.kq)}</div>` : '<p class="empty">시장 신호 자료 없음</p>';
   h += '</section>';
@@ -181,24 +186,32 @@ function vHome() {
   h += '<footer>시장 신호 = 코스피·코스닥 종가 vs 20일선 · 투자 조언 아님 · 판단은 본인</footer>';
   page(h);
   document.querySelectorAll('[data-ht]').forEach(b => b.onclick = () => { vHome.tab = b.dataset.ht; vHome(); });
+  document.querySelectorAll('[data-ix]').forEach(b => b.onclick = () => openIndex(b.dataset.ix));
   document.querySelectorAll('#page .row').forEach((r, i) => r.onclick = () => openDetail(rows.map(w => ({code: w.code, name: w.name})), i, lab(vHome.tab)));
 }
 
 // 종목
 const SV = {mode: LS.get('smode', 'date'), date: null, grp: 'all', open: LS.get('sopen', {})};
 function stars() { return LS.get('stars', []); }
+const SEARCH_IC = '<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/></svg>';
 function vStocks() {
-  let h = hdr('종목');
+  let h = hdr('종목', `<button class="ib" data-srch aria-label="종목 검색">${SEARCH_IC}</button>`);
   if (listErr) return page(h + `<div class="warn">${listErr.message === '아직 자료가 없습니다' ? '종목 자료가 아직 없습니다. 다음 마감(16:00) 뒤 생깁니다.' : errMsg(listErr)}</div>`);
   if (!LISTS) return page(h + '<p class="empty" style="padding:20px">불러오는 중...</p>');
   const days = LISTS.days || []; if (!SV.date || !days.some(d => d.date === SV.date)) SV.date = days[0] && days[0].date;
+  if (SV.q != null) h += `<div class="srch"><input id="q" type="search" placeholder="종목 이름 또는 코드" value="${esc(SV.q)}" autocomplete="off"></div>`;
   h += `<div class="seg">${[['date', '날짜별'], ['sector', '섹터별'], ['star', '★ 내 관심']].map(([k, t]) => `<button data-mode="${k}" class="${SV.mode === k ? 'on' : ''}">${t}</button>`).join('')}</div>`;
   const ST = stars(); let rows = [], label = '';
   const latest = {}; days.slice().reverse().forEach(d => d.items.forEach(it => { latest[it.code] = Object.assign({}, it, {date: d.date}); }));
   const row = it => `<div class="row" data-code="${esc(it.code)}"><div class="rs"><i>RS</i><b>${it.rs == null ? '-' : Math.round(it.rs)}</b></div>
     <div class="nm"><b>${esc(it.name)}${ST.includes(it.code) ? `<span class="star">${STAR(true)}</span>` : ''}</b><div class="meta"><span>${esc(SV.mode === 'date' ? it.sector : (it.date || '').slice(5) + ' 등록 · ' + (it.sector || ''))}</span>${(it.tags || []).slice(0, 1).map(t => `<em>${esc(t)}</em>`).join('')}</div></div>
     <div class="pf">${(SV.mode === 'date' ? SV.date : it.date) === (days[0] && days[0].date) ? '<span>최근 등록</span>' : it.perf == null ? '' : `<b style="color:${it.perf >= 0 ? 'var(--up)' : 'var(--down)'}">${pct(it.perf)}</b><span>코스피 대비 ${it.perf_k == null ? '-' : pct(it.perf_k) + 'p'}</span>`}</div></div>`;
-  if (SV.mode === 'date') {
+  if (SV.q) {
+    const q = SV.q.trim().toLowerCase();
+    rows = Object.values(latest).filter(x => (x.name || '').toLowerCase().includes(q) || x.code.includes(q)).sort((a, b) => (b.rs || 0) - (a.rs || 0));
+    label = '검색';
+    h += `<section style="padding:16px 20px 8px"><div class="small" style="margin-bottom:4px">최근 ${days.length}거래일 등록 종목에서 찾음 · ${rows.length}개</div>${rows.length ? rows.map(row).join('') : '<p class="empty">없습니다. 등록되지 않은 종목은 채팅에 이름을 보내면 매수 전 점검 카드가 옵니다.</p>'}</section>`;
+  } else if (SV.mode === 'date') {
     const day = days.find(d => d.date === SV.date) || {items: []};
     h += `<div style="padding:8px 16px 2px"><div class="chips">${days.map((d, i) => `<button class="chip ${d.date === SV.date ? 'on' : ''}" data-date="${d.date}">${d.date.slice(5)}${i === 0 ? ' 최근' : ''}</button>`).join('')}</div></div>`;
     const grps = ['list', 'vacant', 'base'].filter(k => day.items.some(x => x.group === k));
@@ -234,7 +247,10 @@ function vStocks() {
   if (LISTS.fails && LISTS.fails.length) h += `<p class="small" style="padding:4px 20px">자료 못 받은 종목 ${LISTS.fails.length}개</p>`;
   page(h);
   const P = document.getElementById('page');
-  P.querySelectorAll('[data-mode]').forEach(b => b.onclick = () => { SV.mode = b.dataset.mode; LS.set('smode', SV.mode); vStocks(); });
+  P.querySelectorAll('[data-mode]').forEach(b => b.onclick = () => { SV.mode = b.dataset.mode; SV.q = null; LS.set('smode', SV.mode); vStocks(); });
+  P.querySelector('[data-srch]').onclick = () => { SV.q = SV.q == null ? '' : null; vStocks(); const i = document.getElementById('q'); if (i) i.focus(); };
+  const qi = document.getElementById('q');
+  if (qi) qi.oninput = e => { SV.q = e.target.value; const pos = e.target.selectionStart; vStocks(); const n = document.getElementById('q'); n.focus(); n.setSelectionRange(pos, pos); };
   P.querySelectorAll('[data-date]').forEach(b => b.onclick = () => { SV.date = b.dataset.date; vStocks(); });
   P.querySelectorAll('[data-grp]').forEach(b => b.onclick = () => { SV.grp = b.dataset.grp; vStocks(); });
   P.querySelectorAll('[data-cat]').forEach(b => b.onclick = () => { const c = b.dataset.cat; SV.open[c] = SV.open[c] === false; LS.set('sopen', SV.open); vStocks(); });
@@ -282,11 +298,14 @@ function vTabs() {
 // ── 종목 상세
 const SHOW = Object.assign({ma: MA.map(() => true), vma: VMA.map(() => true), envU: true, envD: true, cloud: true}, LS.get('chart_show', {}));
 let D = {list: [], i: 0, label: '', tf: 'd', s: null, c1: null, c3: null, S: {}, data: null, calc: null};
-function closeDetail() { document.getElementById('detail').style.display = 'none'; document.body.style.overflow = '';
-  if (D.c1) { D.c1.remove(); D.c3.remove(); D.c1 = D.c3 = null; } if (tg && tg.BackButton) tg.BackButton.hide(); if (cur === 'stocks') vStocks(); }
+function killCharts() { [D.c1, D.c3, D.c4].forEach(c => c && c.remove()); D.c1 = D.c3 = D.c4 = null; }
+function closeDetail(quiet) { document.getElementById('detail').style.display = 'none'; document.body.style.overflow = ''; closeSheet();
+  killCharts(); if (tg && tg.BackButton) tg.BackButton.hide(); if (!quiet && cur === 'stocks') vStocks(); }
+function closeSheet() { document.querySelectorAll('.sheet,.dim').forEach(x => x.remove()); }
+function sheet(h) { closeSheet(); const d = document.createElement('div'); d.className = 'dim'; d.onclick = closeSheet; const s = document.createElement('div'); s.className = 'sheet'; s.innerHTML = h; document.body.append(d, s); }
 if (tg && tg.BackButton) tg.BackButton.onClick(closeDetail);
 async function openDetail(list, i, label) {
-  D.list = list; D.i = Math.max(0, i); D.label = label;
+  D.kind = 'stock'; D.list = list; D.i = Math.max(0, i); D.label = label;
   const el = document.getElementById('detail'); el.style.display = 'block'; document.body.style.overflow = 'hidden';
   if (tg && tg.BackButton) tg.BackButton.show();
   await loadStock();
@@ -311,7 +330,7 @@ function bindHead() {
   el.querySelector('[data-star]').onclick = () => { const c = D.list[D.i].code, s = stars(); LS.set('stars', s.includes(c) ? s.filter(x => x !== c) : s.concat(c)); el.querySelector('[data-star]').innerHTML = STAR(!s.includes(c)); };
   el.querySelector('[data-dk]').onclick = () => { setDark(!document.documentElement.classList.contains('dark')); if (D.s) renderDetail(); };
 }
-function go(d) { if (D.list.length < 2) return; D.i = (D.i + d + D.list.length) % D.list.length; if (D.c1) { D.c1.remove(); D.c3.remove(); D.c1 = D.c3 = null; } loadStock(); }
+function go(d) { if (D.list.length < 2) return; D.i = (D.i + d + D.list.length) % D.list.length; killCharts(); loadStock(); }
 
 function renderDetail() {
   const s = D.s, el = document.getElementById('detail'), b = s.bars, n = b.length, L = b[n - 1], P = b[n - 2] || L, ch = L[4] / P[4] - 1, k = s.checks || {};
@@ -327,26 +346,30 @@ function renderDetail() {
       <div class="px"><b>${fmt(L[4])}</b><span style="color:${ch >= 0 ? 'var(--up)' : 'var(--down)'}">${ch >= 0 ? '+' : ''}${(ch * 100).toFixed(2)}%</span></div>
       <div class="small" style="margin-top:2px">${esc(perf)}${perf ? ' · ' : ''}${L[0].slice(5)} 종가 · 좌우로 밀면 다음 종목</div></div>
     <div class="ccard"><div style="display:flex;justify-content:space-between;align-items:center;padding:0 4px">
-      <div class="chips"><button class="chip ${D.tf === 'd' ? 'on' : ''}" data-tf="d">일봉</button><button class="chip ${D.tf === 'w' ? 'on' : ''}" data-tf="w">주봉</button></div>
+      <div class="chips">${TF.map(([k, t]) => `<button class="chip ${D.tf === k ? 'on' : ''}" data-tf="${k}">${t}</button>`).join('')}</div>
       <span class="small" style="font-size:11px">이름을 누르면 켜기·끄기</span></div>
       <div class="legend" id="legend"></div>
       <div class="small" style="margin:0 4px 6px;font-size:11.5px">꾹 누르면 그날 정보 · 두 손가락 확대 · 옆으로 끌기</div>
       <div class="cw"><div id="c1"></div><div id="tip"></div></div>
-      <div class="lab"><span><i style="display:inline-block;width:10px;height:3px;background:${FOR};vertical-align:middle"></i> 외국인 <i style="display:inline-block;width:10px;height:3px;background:${INS};vertical-align:middle;margin-left:6px"></i> 기관 · 누적 순매수 (${D.tf === 'd' ? '120일' : '26주'})</span><span>억 원</span></div>
+      <div class="lab"><span><i style="display:inline-block;width:10px;height:3px;background:${FOR};vertical-align:middle"></i> 외국인 <i style="display:inline-block;width:10px;height:3px;background:${INS};vertical-align:middle;margin-left:6px"></i> 기관 · 누적 순매수 (${{d: '120일', w: '26주', m: '월봉 없음', y: '년봉 없음'}[D.tf]})</span><span>억 원</span></div>
       <div id="c3"></div><div class="grid2" id="fsum" style="margin-top:8px"></div>
       <div class="credit">차트: <a href="https://www.tradingview.com/" target="_blank" rel="noopener">TradingView Lightweight Charts</a></div></div>
     <section><div style="font-size:15px;font-weight:700;margin-bottom:10px">우리 점검 <span class="small" style="font-weight:500">${esc(gate)}</span></div>
       <div class="grid2">${ckc('20일선', k.d20_ok, k.d20 == null ? '-' : pct(k.d20) + (k.d20_ok ? ' 위' : ' 아래'))}${ckc('52주 신고가', k.hi52_ok, k.hi52 == null ? '-' : pct(k.hi52, 0) + (k.hi52 >= -0.005 ? ' · 신고가' : ''))}
         ${ckc('고점 흐름', k.peak_ok, k.peak == null ? '-' : '60일 고점 ' + pct(k.peak, 0))}${ckc('RS', k.rs >= 80 ? true : (k.rs == null ? null : (k.rs < 50 ? false : null)), k.rs == null ? '-' : Math.round(k.rs))}
-        ${ckc('수급', tags.length ? true : null, tags.length ? esc(tags.join(' · ')) : '표시 없음')}${ckc('공시', disc ? (disc.includes('회피') || disc.includes('주의') ? false : true) : null, disc ? esc(disc.replace('공시 ', '')) : '60일 표시 없음')}</div>
+        ${ckc('수급 빈집', k.vacant == null ? (tags.length ? true : null) : k.vacant, k.osc == null ? (tags.length ? esc(tags.join(' · ')) : '표시 없음') : (k.vacant ? '빈집 ' : '아님 ') + k.osc.toFixed(2) + '%' + (tags.some(t => t.includes('입주')) ? ' · 입주' : ''))}${ckc('공시', disc ? (disc.includes('회피') || disc.includes('주의') ? false : true) : null, disc ? esc(disc.replace('공시 ', '')) : '60일 표시 없음')}</div>
       <p class="small" style="margin:10px 0 0">기준: 52주 신고가 −10% 이내 좋음·−25% 아래 주의 · 고점 흐름 = 최근 60일 고점 ÷ 그 전 60일 · 매수 전 점검은 채팅에 종목 이름</p></section>
+    <section><div style="display:flex;justify-content:space-between;align-items:baseline"><b style="font-size:15px">수급 빈집 오실레이터</b>
+      ${k.osc == null ? '' : `<span style="font-size:13px;font-weight:700;color:${k.vacant ? 'var(--down)' : 'var(--up)'}">${k.vacant ? '빈집' : '보유 중'} · ${k.osc.toFixed(2)}%</span>`}</div>
+      <p class="small" style="margin:4px 0 8px">외국인+기관 120일 누적 순매수 ÷ 시가총액 · 0 아래 = 빈집 (아직 덜 산 상태)</p>
+      ${s.osc && s.osc.length ? '<div id="c4"></div>' : '<p class="empty">수급 자료 없음 (다음 자료 갱신부터)</p>'}</section>
     <section><div style="font-size:15px;font-weight:700;margin-bottom:8px">내 메모 <span class="small" style="font-weight:500">· 이 폰에 저장</span></div>
       <textarea id="memo" placeholder="왜 봤는지 한 줄">${esc(LS.get('memo_' + s.code, ''))}</textarea></section>
     <div class="dnav"><button data-p>‹ 이전</button><span class="small">${esc(s.ts || '')} 자료</span><button data-n>다음 ›</button></div>`;
   bindHead();
   el.querySelector('#memo').oninput = e => LS.set('memo_' + s.code, e.target.value);
   el.querySelector('[data-p]').onclick = () => go(-1); el.querySelector('[data-n]').onclick = () => go(1);
-  el.querySelectorAll('[data-tf]').forEach(x => x.onclick = () => { D.tf = x.dataset.tf; if (D.c1) { D.c1.remove(); D.c3.remove(); D.c1 = D.c3 = null; } renderDetail(); });
+  el.querySelectorAll('[data-tf]').forEach(x => x.onclick = () => { D.tf = x.dataset.tf; killCharts(); D.kind === 'index' ? renderIndex() : renderDetail(); });
   let sx = null, sy = null; const di = el.querySelector('#dinfo');
   di.addEventListener('touchstart', e => { sx = e.touches[0].clientX; sy = e.touches[0].clientY; }, {passive: true});
   di.addEventListener('touchend', e => { if (sx == null) return; const dx = e.changedTouches[0].clientX - sx, dy = e.changedTouches[0].clientY - sy;
@@ -355,24 +378,30 @@ function renderDetail() {
 }
 
 // 차트
-function weekly(d) {
+const TF = [['d', '일'], ['w', '주'], ['m', '월'], ['y', '년']];
+function agg(d, per) {   // 주·월·년으로 묶기
   const out = []; let c = null, key = null;
-  for (const x of d) { const t = new Date(x.time + 'T00:00:00Z'), mon = new Date(t.getTime() - ((t.getUTCDay() + 6) % 7) * 864e5).toISOString().slice(0, 10);
+  for (const x of d) { const t = new Date(x.time + 'T00:00:00Z');
+    const mon = per === 'w' ? new Date(t.getTime() - ((t.getUTCDay() + 6) % 7) * 864e5).toISOString().slice(0, 10) : per === 'm' ? x.time.slice(0, 7) : x.time.slice(0, 4);
     if (mon !== key) { if (c) out.push(c); key = mon; c = Object.assign({}, x, {volume: 0, frn: null, ins: null}); }
     c.high = Math.max(c.high, x.high); c.low = Math.min(c.low, x.low); c.close = x.close; c.volume += x.volume;
     if (x.frn != null) { c.frn = (c.frn || 0) + x.frn; c.ins = (c.ins || 0) + x.ins; } }
   if (c) out.push(c); return out;
 }
-function future(last, n, wk) { const out = []; let d = new Date(last + 'T00:00:00Z');
-  while (out.length < n) { d = new Date(d.getTime() + (wk ? 7 : 1) * 864e5); const w = d.getUTCDay(); if (!wk && (w === 0 || w === 6)) continue; out.push(d.toISOString().slice(0, 10)); } return out; }
-function compute(d, wk) {
+function future(last, n, per) { const out = []; let d = new Date(last + 'T00:00:00Z');
+  while (out.length < n) {
+    if (per === 'm') d = new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth() + 1, 1));
+    else if (per === 'y') d = new Date(Date.UTC(d.getUTCFullYear() + 1, 0, 1));
+    else { d = new Date(d.getTime() + (per === 'w' ? 7 : 1) * 864e5); const w = d.getUTCDay(); if (per === 'd' && (w === 0 || w === 6)) continue; }
+    out.push(d.toISOString().slice(0, 10)); } return out; }
+function compute(d, per) {
   const n = d.length, sma = (k, f = 'close') => d.map((x, i) => i < k - 1 ? null : d.slice(i - k + 1, i + 1).reduce((a, b) => a + b[f], 0) / k);
   const mid = (k, i) => { if (i < k - 1) return null; let h = -1e18, l = 1e18; for (let j = i - k + 1; j <= i; j++) { h = Math.max(h, d[j].high); l = Math.min(l, d[j].low); } return (h + l) / 2; };
   const ma = MA.map(([k]) => sma(k)), vma = VMA.map(([k]) => sma(k, 'volume')), m20 = ma[2];
-  const times = d.map(x => x.time).concat(future(d[n - 1].time, AHEAD, wk));
+  const times = d.map(x => x.time).concat(future(d[n - 1].time, AHEAD, per));
   const A = Array(n + AHEAD).fill(null), B = Array(n + AHEAD).fill(null);
   for (let i = 0; i < n; i++) { const t = mid(9, i), k = mid(26, i), b = mid(52, i); if (t != null && k != null) A[i + AHEAD] = (t + k) / 2; if (b != null) B[i + AHEAD] = b; }
-  const from = Math.max(0, n - (wk ? 26 : 120)); let cf = 0, ci = 0, any = false;
+  const from = Math.max(0, n - (per === 'w' ? 26 : 120)); let cf = 0, ci = 0, any = false;
   const cum = d.map((x, i) => { if (i < from || x.frn == null) return any ? [cf, ci] : null; any = true; return [cf += x.frn, ci += x.ins]; });
   return {ma, vma, envU: m20.map(v => v == null ? null : v * 1.4), envD: m20.map(v => v == null ? null : v * 0.8), A, B, times, cum, n};
 }
@@ -384,82 +413,135 @@ function theme() {
 }
 function chart() {
   if (!window.LightweightCharts) { setTimeout(chart, 300); return; }
-  const LC = LightweightCharts, flowMap = {};
-  (D.s.flow || []).forEach(f => flowMap[f[0]] = f);
-  let data = D.s.bars.map(x => ({time: x[0], open: x[1], high: x[2], low: x[3], close: x[4], volume: x[5], frn: flowMap[x[0]] ? flowMap[x[0]][1] : null, ins: flowMap[x[0]] ? flowMap[x[0]][2] : null}));
-  const wk = D.tf === 'w'; if (wk) data = weekly(data);
-  const calc = compute(data, wk); D.data = data; D.calc = calc;
+  const LC = LightweightCharts, flowMap = {}, IX = D.kind === 'index', SRC = IX ? D.ix : D.s;
+  if (!IX) (SRC.flow || []).forEach(f => flowMap[f[0]] = f);
+  const per = D.tf, wk = per !== 'd', toObj = x => ({time: x[0], open: x[1], high: x[2], low: x[3], close: x[4], volume: x[5], frn: null, ins: null});
+  let data = SRC.bars.map(x => ({time: x[0], open: x[1], high: x[2], low: x[3], close: x[4], volume: x[5], frn: flowMap[x[0]] ? flowMap[x[0]][1] : null, ins: flowMap[x[0]] ? flowMap[x[0]][2] : null}));
+  if (per === 'w') data = agg(data, 'w');
+  else if (per === 'm' || per === 'y') { const mb = SRC.mbars && SRC.mbars.length ? SRC.mbars.map(toObj) : agg(data, 'm'); data = per === 'm' ? mb : agg(mb, 'y'); }
+  const calc = compute(data, per); D.data = data; D.calc = calc;
   const mk = (el, tv) => LC.createChart(el, Object.assign(theme(), {autoSize: true, handleScale: {axisPressedMouseMove: {time: true, price: false}, pinch: true, mouseWheel: true},
     handleScroll: {horzTouchDrag: true, vertTouchDrag: false}, rightPriceScale: {borderVisible: false}, timeScale: {borderVisible: false, visible: tv, rightOffset: 2, barSpacing: 6},
     localization: {priceFormatter: p => Math.abs(p) >= 1000 ? Math.round(p).toLocaleString('ko-KR') : (Math.round(p * 10) / 10).toString(), dateFormat: 'yy-MM-dd'}}));
-  const c1 = mk(document.getElementById('c1'), false), c3 = mk(document.getElementById('c3'), true); D.c1 = c1; D.c3 = c3;
+  const c1 = mk(document.getElementById('c1'), IX), c3 = IX ? null : mk(document.getElementById('c3'), true); D.c1 = c1; D.c3 = c3;
   const S = D.S = {}, ln = (ch, o) => ch.addLineSeries(Object.assign({lineWidth: 1, lastValueVisible: false, priceLineVisible: false, crosshairMarkerVisible: false}, o));
-  const area = () => c1.addAreaSeries({lineVisible: false, lineColor: 'rgba(0,0,0,0)', lastValueVisible: false, priceLineVisible: false, crosshairMarkerVisible: false});
-  S.cA = area(); S.cB = area();
+  const area = () => c1.addAreaSeries({lineVisible: false, lineColor: 'rgba(0,0,0,0)', lastValueVisible: false, priceLineVisible: false, crosshairMarkerVisible: false, autoscaleInfoProvider: () => null});
+  if (!IX) { S.cA = area(); S.cB = area(); }
   S.vol = c1.addHistogramSeries({priceScaleId: 'vol', priceFormat: {type: 'volume'}, lastValueVisible: false, priceLineVisible: false});
   S.vma = VMA.map(([k, col]) => ln(c1, {priceScaleId: 'vol', color: col}));
   c1.priceScale('vol').applyOptions({scaleMargins: {top: 0.84, bottom: 0}});
-  S.envU = ln(c1, {color: ENVU, lineWidth: 1.5}); S.envD = ln(c1, {color: ENVD, lineWidth: 1.5});
+  if (!IX) { S.envU = ln(c1, {color: ENVU, lineWidth: 1.5}); S.envD = ln(c1, {color: ENVD, lineWidth: 1.5}); }
   S.ma = MA.map(([k, col]) => ln(c1, {color: col}));
   const up = css('--up'), dn = css('--down');
   S.candle = c1.addCandlestickSeries({borderVisible: false, upColor: up, downColor: dn, wickUpColor: up, wickDownColor: dn});
   c1.priceScale('right').applyOptions({scaleMargins: {top: 0.06, bottom: 0.2}});
-  S.cf = c3.addLineSeries({color: FOR, lineWidth: 2, priceLineVisible: false}); S.ci = c3.addLineSeries({color: INS, lineWidth: 2, priceLineVisible: false});
+  if (!IX) { S.cf = c3.addLineSeries({color: FOR, lineWidth: 2, priceLineVisible: false}); S.ci = c3.addLineSeries({color: INS, lineWidth: 2, priceLineVisible: false}); }
   const T = calc.times, n = data.length, ser = (arr, on) => T.map((t, i) => on && arr[i] != null ? {time: t, value: arr[i]} : {time: t});
   S.candle.setData(T.map((t, i) => i < n ? {time: t, open: data[i].open, high: data[i].high, low: data[i].low, close: data[i].close} : {time: t}));
   const dark = document.documentElement.classList.contains('dark'), cc = dark ? '#5b6472' : '#16181c', bg = css('--card');
-  S.cA.applyOptions({topColor: cc, bottomColor: cc}); S.cB.applyOptions({topColor: bg, bottomColor: bg});
+  if (!IX) { S.cA.applyOptions({topColor: cc, bottomColor: cc}); S.cB.applyOptions({topColor: bg, bottomColor: bg}); }
   const hiC = calc.A.map((a, i) => a == null || calc.B[i] == null ? null : Math.max(a, calc.B[i])), loC = calc.A.map((a, i) => a == null || calc.B[i] == null ? null : Math.min(a, calc.B[i]));
   const apply = () => {
     S.vol.setData(SHOWVOL() ? data.map(x => ({time: x.time, value: x.volume, color: (x.close >= x.open ? up : dn) + '55'})) : []);
     S.vma.forEach((s, i) => s.setData(ser(calc.vma[i], SHOW.vma[i])));
     S.ma.forEach((s, i) => s.setData(ser(calc.ma[i], SHOW.ma[i])));
-    S.envU.setData(ser(calc.envU, SHOW.envU)); S.envD.setData(ser(calc.envD, SHOW.envD));
-    S.cA.setData(ser(hiC, SHOW.cloud)); S.cB.setData(ser(loC, SHOW.cloud));
+    if (!IX) { S.envU.setData(ser(calc.envU, SHOW.envU)); S.envD.setData(ser(calc.envD, SHOW.envD));
+      S.cA.setData(ser(hiC, SHOW.cloud)); S.cB.setData(ser(loC, SHOW.cloud)); }
   };
   const SHOWVOL = () => true;
   apply();
-  S.cf.setData(T.map((t, i) => calc.cum[i] ? {time: t, value: Math.round(calc.cum[i][0])} : {time: t}));
-  S.ci.setData(T.map((t, i) => calc.cum[i] ? {time: t, value: Math.round(calc.cum[i][1])} : {time: t}));
-  const show = wk ? 52 : 120, from = Math.max(0, n - show); let hi = from, lo = from;
+  if (!IX) { S.cf.setData(T.map((t, i) => calc.cum[i] ? {time: t, value: Math.round(calc.cum[i][0])} : {time: t}));
+    S.ci.setData(T.map((t, i) => calc.cum[i] ? {time: t, value: Math.round(calc.cum[i][1])} : {time: t})); }
+  const show = {d: 120, w: 52, m: 60, y: 40}[per], from = Math.max(0, n - show); let hi = from, lo = from;
   for (let i = from; i < n; i++) { if (data[i].high > data[hi].high) hi = i; if (data[i].low < data[lo].low) lo = i; }
   const pc = (a, b) => `(${a / b - 1 >= 0 ? '+' : ''}${((a / b - 1) * 100).toFixed(2)}%)`, last = data[n - 1].close;
   S.candle.setMarkers([{time: data[hi].time, position: 'aboveBar', color: up, shape: 'arrowDown', text: `최고 ${fmt(data[hi].high)} ${pc(last, data[hi].high)}`},
                        {time: data[lo].time, position: 'belowBar', color: dn, shape: 'arrowUp', text: `최저 ${fmt(data[lo].low)} ${pc(last, data[lo].low)}`}].sort((a, b) => a.time < b.time ? -1 : 1));
-  [c1, c3].forEach(c => c.timeScale().setVisibleLogicalRange({from: n - show, to: n + (wk ? 8 : 12)}));
+  const CH = IX ? [c1] : [c1, c3];
+  CH.forEach(c => c.timeScale().setVisibleLogicalRange({from: Math.max(-2, n - show), to: n + (per === 'd' ? 12 : per === 'y' ? 4 : 8)}));
   let lock = false;
-  [c1, c3].forEach(ch => ch.timeScale().subscribeVisibleLogicalRangeChange(r => { if (!lock && r) { lock = true; (ch === c1 ? c3 : c1).timeScale().setVisibleLogicalRange(r); lock = false; } }));
-  c1.subscribeCrosshairMove(p => { tip(p); try { p && p.time ? c3.setCrosshairPosition(0, p.time, S.cf) : c3.clearCrosshairPosition(); } catch (e) {} });
-  c3.subscribeCrosshairMove(p => { try { p && p.time ? c1.setCrosshairPosition(0, p.time, S.candle) : c1.clearCrosshairPosition(); } catch (e) {} });
+  if (!IX) [c1, c3].forEach(ch => ch.timeScale().subscribeVisibleLogicalRangeChange(r => { if (!lock && r) { lock = true; (ch === c1 ? c3 : c1).timeScale().setVisibleLogicalRange(r); lock = false; } }));
+  c1.subscribeCrosshairMove(p => { tip(p); if (IX) return; try { p && p.time ? c3.setCrosshairPosition(0, p.time, S.cf) : c3.clearCrosshairPosition(); } catch (e) {} });
+  if (!IX) c3.subscribeCrosshairMove(p => { try { p && p.time ? c1.setCrosshairPosition(0, p.time, S.candle) : c1.clearCrosshairPosition(); } catch (e) {} });
   // 범례 (설정값만)
   const lg = document.getElementById('legend');
-  const draw = () => { lg.innerHTML = MA.map(([k, col], i) => `<span data-l="ma${i}" class="${SHOW.ma[i] ? '' : 'off'}" style="color:${col}">${k}</span>`).join('') +
+  const draw = () => { lg.innerHTML = MA.map(([k, col], i) => `<span data-l="ma${i}" class="${SHOW.ma[i] ? '' : 'off'}" style="color:${col}">${k}</span>`).join('') + (IX ? '' :
     `<span data-l="envU" class="${SHOW.envU ? '' : 'off'}" style="color:${ENVU}">저항선</span><span data-l="envD" class="${SHOW.envD ? '' : 'off'}" style="color:${ENVD}">지지선</span>` +
-    `<span data-l="cloud" class="${SHOW.cloud ? '' : 'off'}" style="color:var(--ink2)">일목균형표</span><span style="color:var(--ink3);cursor:default">거래량</span>` +
+    `<span data-l="cloud" class="${SHOW.cloud ? '' : 'off'}" style="color:var(--ink2)">일목균형표</span>`) + `<span style="color:var(--ink3);cursor:default">거래량</span>` +
     VMA.map(([k, col], i) => `<span data-l="vma${i}" class="${SHOW.vma[i] ? '' : 'off'}" style="color:${col}">${k}</span>`).join('');
     lg.querySelectorAll('[data-l]').forEach(s => s.onclick = () => { const k = s.dataset.l;
       if (k.startsWith('vma')) SHOW.vma[+k.slice(3)] = !SHOW.vma[+k.slice(3)]; else if (k.startsWith('ma')) SHOW.ma[+k.slice(2)] = !SHOW.ma[+k.slice(2)]; else SHOW[k] = !SHOW[k];
       LS.set('chart_show', SHOW); apply(); draw(); }); };
   draw();
-  // 수급 요약
-  const fl = data.filter(x => x.frn != null), u = wk ? '주' : '일', s5 = f => fl.slice(-5).reduce((a, x) => a + x[f], 0);
+  if (IX) return;
+  // 수급 요약 (누르면 날짜별 표)
+  const fl = data.filter(x => x.frn != null), u = {d: '일', w: '주', m: '월', y: '년'}[per], s5 = f => fl.slice(-5).reduce((a, x) => a + x[f], 0);
   const streak = f => { let c = 0; for (let i = fl.length - 1; i >= 0 && fl[i][f] > 0; i--) c++; return c; };
   const sv = v => `<b style="color:${v >= 0 ? 'var(--up)' : 'var(--down)'}">${v >= 0 ? '+' : ''}${Math.round(v).toLocaleString('ko-KR')}억</b>`;
-  document.getElementById('fsum').innerHTML = fl.length ? `<div class="ck">외국인 5${u}${sv(s5('frn'))}</div><div class="ck">기관 5${u}${sv(s5('ins'))}</div>
+  const fs = document.getElementById('fsum');
+  fs.innerHTML = (per === 'm' || per === 'y') ? '<div class="small">수급은 일봉·주봉에서 봅니다 (최근 130일 자료)</div>' : fl.length ? `<div class="ck" data-fl style="cursor:pointer">외국인 5${u} ›${sv(s5('frn'))}</div><div class="ck" data-fl style="cursor:pointer">기관 5${u} ›${sv(s5('ins'))}</div>
     <div class="ck">외국인 연속 순매수<b>${streak('frn')}${u}</b></div><div class="ck">기관 연속 순매수<b>${streak('ins')}${u}</b></div>` : '<div class="small">수급 자료 없음</div>';
+  fs.querySelectorAll('[data-fl]').forEach(x => x.onclick = () => {
+    const c = v => { v = Math.round(v) || 0; return `<span style="color:${v > 0 ? 'var(--up)' : v < 0 ? 'var(--down)' : 'var(--ink3)'}">${v > 0 ? '+' : ''}${v.toLocaleString('ko-KR')}</span>`; };
+    sheet(`<div style="display:flex;justify-content:space-between;align-items:baseline;margin-bottom:8px"><b style="font-size:17px">${esc(SRC.name)} · ${per === 'w' ? '주별' : '날짜별'} 수급</b><span class="small">억 원</span></div>
+      <table class="ftab"><thead><tr><th>${per === 'w' ? '주' : '날짜'}</th><th>외국인</th><th>기관</th><th>합계</th><th>종가</th></tr></thead><tbody>${fl.slice(-60).reverse().map(x =>
+      `<tr><td>${x.time.slice(2).replace(/-/g, '/')}</td><td>${c(x.frn)}</td><td>${c(x.ins)}</td><td>${c(x.frn + x.ins)}</td><td>${fmt(x.close)}</td></tr>`).join('')}</tbody></table>`);
+  });
+  oscChart();
 }
+function oscChart() {
+  const el = document.getElementById('c4'), o = D.s.osc; if (!el || !o || !o.length) return;
+  const c4 = LightweightCharts.createChart(el, Object.assign(theme(), {autoSize: true, handleScale: {axisPressedMouseMove: {time: true, price: false}, pinch: true},
+    handleScroll: {horzTouchDrag: true, vertTouchDrag: false}, rightPriceScale: {borderVisible: false}, timeScale: {borderVisible: false},
+    localization: {priceFormatter: p => p.toFixed(2) + '%', dateFormat: 'yy-MM-dd'}})); D.c4 = c4;
+  const b = c4.addBaselineSeries({baseValue: {type: 'price', price: 0}, lineWidth: 2, priceLineVisible: false,
+    topLineColor: css('--up'), topFillColor1: css('--up') + '40', topFillColor2: css('--up') + '08',
+    bottomLineColor: css('--down'), bottomFillColor1: css('--down') + '08', bottomFillColor2: css('--down') + '40'});
+  b.setData(o.map(x => ({time: x[0], value: x[1]})));
+  b.createPriceLine({price: 0, color: css('--ink3'), lineWidth: 1, lineStyle: 2, axisLabelVisible: false});
+  c4.timeScale().fitContent();
+}
+
+async function openIndex(key) {
+  D.kind = 'index'; D.tf = 'd'; D.list = [{code: key, name: key === 'kospi' ? '코스피' : '코스닥'}]; D.i = 0; D.label = '지수';
+  const el = document.getElementById('detail'); el.style.display = 'block'; document.body.style.overflow = 'hidden';
+  if (tg && tg.BackButton) tg.BackButton.show();
+  el.innerHTML = idxHead() + '<p class="empty" style="padding:20px">불러오는 중...</p>'; el.querySelector('[data-back]').onclick = () => closeDetail();
+  try { STOCKS['idx_' + key] = STOCKS['idx_' + key] || await load('idx/' + key + '.json'); }
+  catch (e) { el.innerHTML = idxHead() + `<div class="warn">${e.message === '아직 자료가 없습니다' ? '지수 자료가 아직 없습니다. 다음 마감 뒤 생깁니다.' : errMsg(e)}</div>`; el.querySelector('[data-back]').onclick = () => closeDetail(); return; }
+  D.ix = STOCKS['idx_' + key]; renderIndex();
+}
+function idxHead() { return `<div class="hd" style="padding:14px 12px 4px"><button class="ib" data-back aria-label="뒤로"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M15 5l-7 7 7 7"/></svg></button><span class="small">지수</span><span style="width:38px"></span></div>`; }
+function renderIndex() {
+  const el = document.getElementById('detail'), b = D.ix.bars, L = b[b.length - 1], P = b[b.length - 2] || L, ch = L[4] / P[4] - 1;
+  el.innerHTML = idxHead() + `<div class="dinfo"><div class="small" style="font-size:14px">${esc(D.ix.name)} · ${L[0].slice(5)} 종가</div>
+    <div class="px"><b>${L[4].toLocaleString('ko-KR', {maximumFractionDigits: 2})}</b><span style="color:${ch >= 0 ? 'var(--up)' : 'var(--down)'}">${ch >= 0 ? '+' : ''}${(ch * 100).toFixed(2)}%</span></div></div>
+    <div class="ccard"><div style="display:flex;justify-content:space-between;align-items:center;padding:0 4px">
+      <div class="chips">${TF.map(([k, t]) => `<button class="chip ${D.tf === k ? 'on' : ''}" data-tf="${k}">${t}</button>`).join('')}</div>
+      <span class="small" style="font-size:11px">이름을 누르면 켜기·끄기</span></div>
+      <div class="legend" id="legend"></div><div class="small" style="margin:0 4px 6px;font-size:11.5px">꾹 누르면 그날 정보 · 두 손가락 확대 · 옆으로 끌기</div>
+      <div class="cw" style="height:380px"><div id="c1"></div><div id="tip"></div></div>
+      <div class="credit">차트: <a href="https://www.tradingview.com/" target="_blank" rel="noopener">TradingView Lightweight Charts</a></div></div>`;
+  el.querySelector('[data-back]').onclick = () => closeDetail();
+  el.querySelectorAll('[data-tf]').forEach(x => x.onclick = () => { D.tf = x.dataset.tf; killCharts(); renderIndex(); });
+  chart();
+}
+
 function tip(p) {
   const box = document.getElementById('tip'); if (!box) return;
   const data = D.data, calc = D.calc, i = p && p.time ? calc.times.indexOf(p.time) : -1;
   if (i < 0 || i >= data.length || !p.point) { box.style.display = 'none'; return; }
   const x = data[i], pv = i > 0 ? data[i - 1] : x, up = css('--up'), dn = css('--down');
   const pc = (a, b) => a == null || !b ? '' : `(${a / b - 1 >= 0 ? '+' : ''}${((a / b - 1) * 100).toFixed(2)}%)`;
-  const r = (lab, v, base, col) => `<div class="r"><span>${lab}</span><b style="color:${col || 'inherit'}">${fmt(v)}</b><em>${pc(v, base)}</em></div>`;
+  const sc = (a, b) => a == null || !b ? '' : (a >= b ? up : dn);
+  const r = (lab, v, base, col) => `<div class="r"><span>${lab}</span><b style="color:${col || 'inherit'}">${fmt(v)}</b><em style="color:${sc(v, base)}">${pc(v, base)}</em></div>`;
   const wd = '일월화수목금토'[new Date(x.time + 'T00:00:00Z').getUTCDay()];
-  let h = `<div class="d">${x.time.replace(/-/g, '/')} (${wd})${D.tf === 'w' ? ' 주' : ''}</div>` + r('시가', x.open, pv.close) + r('고가', x.high, pv.close) + r('저가', x.low, pv.close) +
+  const dl = D.tf === 'm' ? x.time.slice(0, 7).replace('-', '/') + ' 월봉' : D.tf === 'y' ? x.time.slice(0, 4) + ' 년봉' : `${x.time.replace(/-/g, '/')} (${wd})${D.tf === 'w' ? ' 주' : ''}`;
+  let h = `<div class="d">${dl}</div>` + r('시가', x.open, pv.close) + r('고가', x.high, pv.close) + r('저가', x.low, pv.close) +
     r('종가', x.close, pv.close, x.close >= pv.close ? up : dn) + r('거래량', x.volume, pv.volume);
-  h += `<div class="g">이동평균 · 종가 대비</div>` + MA.map(([k, col], j) => calc.ma[j][i] == null ? '' : `<div class="r"><span style="color:${col}">${k}</span><b>${fmt(calc.ma[j][i])}</b><em>${pc(calc.ma[j][i], x.close)}</em></div>`).join('');
-  if (calc.cum[i]) h += `<div class="g">누적 순매수</div><div class="r"><span>외국인</span><b>${Math.round(calc.cum[i][0])}억</b><em></em></div><div class="r"><span>기관</span><b>${Math.round(calc.cum[i][1])}억</b><em></em></div>`;
+  h += `<div class="g">이동평균 · 종가 대비</div>` + MA.map(([k, col], j) => calc.ma[j][i] == null ? '' : `<div class="r"><span style="color:${col}">${k}</span><b>${fmt(calc.ma[j][i])}</b><em style="color:${sc(calc.ma[j][i], x.close)}">${pc(calc.ma[j][i], x.close)}</em></div>`).join('');
+  const cv = v => `<b style="color:${v >= 0 ? up : dn}">${v >= 0 ? '+' : ''}${Math.round(v).toLocaleString('ko-KR')}억</b>`;
+  if (calc.cum && calc.cum[i]) h += `<div class="g">누적 순매수</div><div class="r"><span>외국인</span>${cv(calc.cum[i][0])}<em></em></div><div class="r"><span>기관</span>${cv(calc.cum[i][1])}<em></em></div>`;
   box.innerHTML = h; box.style.display = 'block';
   const W = document.getElementById('c1').clientWidth; box.style.left = p.point.x > W / 2 ? '6px' : ''; box.style.right = p.point.x > W / 2 ? '' : '62px';
 }
