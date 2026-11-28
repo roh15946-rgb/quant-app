@@ -226,8 +226,9 @@ function bindSearch(root) {
       box.hidden = false;
       box.querySelectorAll('[data-c]').forEach(d => d.onclick = () => {
         const x = top.find(t => t.code === d.dataset.c); box.hidden = true; inp.blur();
-        if (x.has || API) openDetail([{code: x.code, name: x.name}], 0, '검색');
-        else sheet(`<b style="font-size:17px">${esc(x.name)}</b><p class="guide">이 종목은 아직 앱 자료가 없습니다. 최근 20거래일 영웅문 등록 종목만 차트가 있습니다.<br>채팅에 '${esc(x.name)}'을 보내면 매수 전 점검 카드가 옵니다. 아무 종목 차트는 다음 단계에서 만듭니다.</p>`);
+        const go = () => openDetail([{code: x.code, name: x.name}], 0, '검색');
+        if (x.has || API) go();
+        else apiReady().then(ok => ok ? go() : sheet(`<b style="font-size:17px">${esc(x.name)}</b><p class="guide">PC 조회 창구에 연결되지 않았습니다. PC와 봇이 켜져 있는지 확인한 뒤 앱을 닫았다가 다시 열어 주세요.</p>`));
       });
     };
     inp.addEventListener('input', run); inp.addEventListener('compositionend', run);
@@ -602,13 +603,29 @@ function anBody(a, k) {
       anBars(f.q || [], '분기') + anBars(f.a || [], '연간'); }
   if (k === 'disc') return (a.disc && a.disc.length) ? a.disc.map(d => `<a href="${esc(d.url || '#')}" target="_blank" rel="noopener" style="display:flex;gap:10px;padding:9px 0;border-top:1px solid var(--line);color:var(--ink);text-decoration:none">
       <span class="small" style="flex:none">${esc(d.date.slice(4, 6))}/${esc(d.date.slice(6, 8))}</span><span style="flex:1;font-size:14px">${d.tag ? `<b>${esc(d.tag)}</b> ` : ''}${esc(d.title || '')}</span></a>`).join('') : '<p class="empty">최근 90일 공시 없음</p>';
-  return html(a[k]) || none({fin: '재무 진단', val: '가치 평가', biz: '사업 분석', risk: '리스크 점검'}[k]);
+  const nm = {fin: '재무 진단', val: '가치 평가', biz: '사업 분석', risk: '리스크 점검'}[k];
+  const aiBtn = (k === 'fin' || k === 'val' || k === 'risk' || k === 'biz') && API ? `<button data-ai="${k}" style="width:100%;margin:2px 0 10px;padding:12px;border:0;border-radius:12px;background:var(--on);color:var(--onTx);font-size:15px;font-weight:700">${a[k] ? 'AI로 다시 분석' : 'AI로 ' + nm}${AIRUN === k ? ' 중… (20~60초)' : ''}</button>` : '';
+  if ((k === 'val' || k === 'fin') && a[k] && /💬|<b>최종<\/b>/.test(a[k])) return html(a[k]);
+  if (k === 'fin' && a.fin_none) return `<p class="empty">${esc(a.fin_none)}</p>`;
+  if (k === 'biz' && a.biz_none) return `<p class="empty">${esc(a.biz_none)}</p>`;
+  if (k === 'risk' && a.risk && a.risk_f && a.risk_f.indexOf(new Date(Date.now() + 9 * 36e5).toISOString().slice(0, 10).replace(/-/g, '')) > 0) return html(a.risk);
+  if (aiBtn) return (AIMSG ? `<p class="guide">${esc(AIMSG)}</p>` : '') + aiBtn.replace('AI로 다시 분석', (k === 'val' || k === 'fin') ? 'AI 해석 붙이기' : '오늘 기준으로 다시 분석') + (html(a[k]) || '');
+  return html(a[k]) || none(nm);
 }
 function anDraw(code) {
   const b = document.getElementById('anbox'); if (!b) return;
   b.innerHTML = `<div style="font-size:15px;font-weight:700;margin-bottom:8px">종목 분석</div><div class="seg">${[['fund', '실적'], ['disc', '공시'], ['fin', '재무'], ['val', '가치'], ['biz', '사업'], ['risk', '리스크']].map(([k, t]) => `<button class="${ANK === k ? 'on' : ''}" data-an="${k}">${t}</button>`).join('')}</div><div style="margin-top:10px">${anBody(AN[code], ANK)}</div>`;
   b.querySelectorAll('[data-an]').forEach(x => x.onclick = () => { ANK = x.dataset.an; LS.set('an_k', ANK); anDraw(code); });
   b.querySelectorAll('.antx a').forEach(x => { x.target = '_blank'; x.rel = 'noopener'; });
+  b.querySelectorAll('[data-ai]').forEach(x => x.onclick = () => anAI(code, x.dataset.ai));
+}
+let AIRUN = null, AIMSG = '';
+function anAI(code, kind) {
+  if (AIRUN) return;
+  AIRUN = kind; AIMSG = ''; anDraw(code);
+  apiGet('/api/ai?code=' + code + '&kind=' + kind).then(j => { AN[code] = j.an; AIMSG = j.used ? `오늘 AI 분석 ${j.left}회 남음` : '오늘 만든 저장본이라 횟수 차감 없음'; })
+    .catch(e => { AIMSG = e.message === 'NOAPI' ? 'PC 연결이 안 되어 있습니다. PC와 봇이 켜져 있는지 확인해 주세요.' : e.message; })
+    .then(() => { AIRUN = null; if (D.s && D.s.code === code) anDraw(code); });
 }
 function anLoad(code) {
   if (AN[code]) return anDraw(code);
@@ -914,6 +931,7 @@ function tip(p) {
 show();
 let API = null;
 load('api.json').then(j => { API = j && j.url; }).catch(() => {});
+function apiReady() { return API ? Promise.resolve(true) : load('api.json').then(j => { API = j && j.url; return !!API; }).catch(() => false); }
 async function apiGet(p) { if (!API || !KEY) throw new Error('NOAPI'); const r = await fetch(API + p, {headers: {'X-Key': KEY}, cache: 'no-store'}); const j = await r.json().catch(() => ({})); if (!r.ok) throw new Error(j.err || ('PC 응답 ' + r.status)); return j; }
 load('macro/summary.json').then(j => { MACRO = j; if (cur === 'home') vHome(); }).catch(() => {});
 load('data.json').then(j => { HOME = j; HOME.watch = HOME.watch || []; if (cur === 'home') vHome(); }).catch(e => { homeErr = e; if (cur === 'home') vHome(); });
