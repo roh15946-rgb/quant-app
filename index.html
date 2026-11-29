@@ -466,6 +466,7 @@ function vRecord() {
   if (!TD.record && !TE.record) return tabData('record', vRecord);
   if (TE.record) return tabErr('record', '기록');
   if (!TD.mkt && !TE.mkt) return tabData('mkt', vRecord);
+  if (API && !DEMO && !JN) jnLoad();
   const RC = TD.record, F = RC.fills || [], T = RC.trips || [], L = RC.labels || {};
   const gmap = {}; ((TD.mkt && TD.mkt.gate) || []).forEach(r => { gmap[r[0]] = gst(r); });
   const now = new Date(); RM = RM || `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}`;
@@ -494,10 +495,12 @@ function vRecord() {
   document.querySelectorAll('[data-perf]').forEach(b => b.onclick = () => { PERF = b.dataset.perf; LS.set('perf_p', PERF); killMini(); vRecord(); });
   document.querySelectorAll('[data-mo]').forEach(b => b.onclick = () => { const d = new Date(Y, Mo - 1 + Number(b.dataset.mo), 1); RM = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`; killMini(); vRecord(); });
   document.querySelectorAll('[data-day]').forEach(b => b.onclick = () => {
-    const ds = b.dataset.day, f = byDay[ds] || [], g = gmap[ds], ex = T.filter(t => t[1] === ds);
+    const ds = b.dataset.day, f = byDay[ds] || [], g = gmap[ds], ex = T.filter(t => t[1] === ds), JG = jnGroups(f, ds, g);
     sheet(`<b style="font-size:17px">${ds}</b>${g ? ` <span style="font-weight:700;color:${SIGTX[g]}">· ${SIG[g][1]} (${HEAD[g]})</span>` : ' <span class="small">· 휴장 또는 자료 없음</span>'}
       ${f.length ? f.map(x => `<div style="display:flex;justify-content:space-between;padding:8px 0;border-top:1px solid var(--line)"><span><b style="color:${x[3] > 0 ? 'var(--up)' : 'var(--down)'}">${x[3] > 0 ? '매수' : '매도'}</b> ${esc(x[2])}${x[6] ? ` <span style="color:var(--down);font-size:12px;font-weight:700">${x[6].split('').map(k => L[k] || k).join('·')}</span>` : ''}</span><span class="small">${fmt(x[4])}주 × ${fmt(x[5])}</span></div>`).join('') : '<p class="empty">체결 없음</p>'}
+      ${API && !DEMO && JG.length ? '<div style="margin-top:10px;display:flex;flex-wrap:wrap;gap:6px">' + JG.map((x, i) => `<button class="chip" data-jg="${i}">${JN && JN[x.date + '|' + x.code + '|' + x.side] ? '✓' : '✎'} ${esc(x.name)} ${x.side === 'b' ? '매수' : '매도'} 일지</button>`).join('') + '</div>' : ''}
       ${ex.length ? '<div style="margin-top:10px"><b>이날 끝난 매매</b></div>' + ex.map(t => `<div style="display:flex;justify-content:space-between;padding:6px 0;font-size:13.5px"><span>${esc(t[2])} <span class="small">${t[0].slice(5)} 매수</span></span><span>${sgn(t[3])} <span class="small">${pct(t[4])}</span></span></div>`).join('') : ''}`);
+    document.querySelectorAll('.sheet [data-jg]').forEach(x => x.onclick = () => jnForm(JG[+x.dataset.jg]));
   });
 }
 
@@ -617,10 +620,11 @@ function anBody(a, k) {
 }
 function anDraw(code) {
   const b = document.getElementById('anbox'); if (!b) return;
-  b.innerHTML = `<div style="font-size:15px;font-weight:700;margin-bottom:8px">종목 분석</div><div class="seg">${[['fund', '실적'], ['disc', '공시'], ['fin', '재무'], ['val', '가치'], ['biz', '사업'], ['risk', '리스크']].map(([k, t]) => `<button class="${ANK === k ? 'on' : ''}" data-an="${k}">${t}</button>`).join('')}</div><div style="margin-top:10px">${anBody(AN[code], ANK)}</div>`;
+  b.innerHTML = `<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px"><span style="font-size:15px;font-weight:700">종목 분석</span>${API && !DEMO ? '<button class="chip" data-buyck style="font-weight:700">매수 전 점검</button>' : ''}</div><div class="seg">${[['fund', '실적'], ['disc', '공시'], ['fin', '재무'], ['val', '가치'], ['biz', '사업'], ['risk', '리스크']].map(([k, t]) => `<button class="${ANK === k ? 'on' : ''}" data-an="${k}">${t}</button>`).join('')}</div><div style="margin-top:10px">${anBody(AN[code], ANK)}</div>`;
   b.querySelectorAll('[data-an]').forEach(x => x.onclick = () => { ANK = x.dataset.an; LS.set('an_k', ANK); anDraw(code); });
   b.querySelectorAll('.antx a').forEach(x => { x.target = '_blank'; x.rel = 'noopener'; });
   b.querySelectorAll('[data-ai]').forEach(x => x.onclick = () => anAI(code, x.dataset.ai));
+  const bc = b.querySelector('[data-buyck]'); if (bc) bc.onclick = () => buyCheck(code);
 }
 let AIRUN = null, AIMSG = '';
 function anAI(code, kind) {
@@ -834,7 +838,24 @@ function chart() {
       <table class="ftab"><thead><tr><th>${per === 'w' ? '주' : '날짜'}</th><th>외국인</th><th>기관</th><th>합계</th><th>종가</th></tr></thead><tbody>${fl.slice(-60).reverse().map(x =>
       `<tr><td>${x.time.slice(2).replace(/-/g, '/')}</td><td>${c(x.frn)}</td><td>${c(x.ins)}</td><td>${c(x.frn + x.ins)}</td><td>${fmt(x.close)}</td></tr>`).join('')}</tbody></table>`);
   });
-  oscChart(); if (D.s && D.kind !== 'index') anLoad(D.s.code);
+  oscChart(); if (D.s && D.kind !== 'index') { anLoad(D.s.code); holdMark(D.s.code); }
+}
+// 11-29 내가 산 종목: 평단 점선 + 위에 '평단 · 주수 · 수익률' (보유 자료 hold.json)
+function holdMark(code) {
+  if (DEMO) return;
+  const go = () => {
+    const r = TD.hold && (TD.hold.rows || []).find(x => x.code === code);
+    if (!r || !r.avg || !D.s || D.s.code !== code || !D.S || !D.S.candle) return;
+    try { D.S.candle.createPriceLine({price: r.avg, color: css('--ink2'), lineWidth: 1, lineStyle: 2, axisLabelVisible: true, title: '평단'}); } catch (e) {}
+    const el = document.getElementById('dinfo');
+    if (el && !el.querySelector('.avg')) {
+      const ch = r.cur ? r.cur / r.avg - 1 : null;
+      el.insertAdjacentHTML('beforeend', `<div class="small avg" style="margin-top:4px;font-size:14px">평단 <b style="color:var(--ink)">${fmt(r.avg)}</b> · ${fmt(r.qty)}주${ch == null ? '' : ` · <b style="color:${ch >= 0 ? 'var(--up)' : 'var(--down)'}">${pct(ch)}</b>`}</div>`);
+    }
+  };
+  if (TD.hold) return go();
+  if (TE.hold) return;
+  load('hold.json').then(j => { TD.hold = j; go(); }).catch(() => {});
 }
 function oscChart() {
   const el = document.getElementById('c4'), o = D.s.osc; if (!el || !o || !o.length) return;
@@ -930,12 +951,61 @@ function tip(p) {
   const W = document.getElementById('c1').clientWidth; box.style.left = p.point.x > W / 2 ? '6px' : ''; box.style.right = p.point.x > W / 2 ? '' : '62px';
 }
 
+// ── 11-29 매수 전 점검 (PC: discipline.precheck_data, 텔레그램 종목 이름 보내기와 같은 자료)
+function buyCheck(code) {
+  sheet('<b style="font-size:17px">매수 전 점검</b><p class="empty">점검 중… (5~15초)</p>');
+  apiGet('/api/buy?code=' + code).then(d => {
+    const st = (d.gate && d.gate.state) || null, tile = (n, v, sub) => `<div class="tile"><div class="small">${n}</div><b>${v}</b>${sub ? `<div class="small">${sub}</div>` : ''}</div>`;
+    const tag = (txt, c, bg) => `<em style="flex:none;font-style:normal;font-size:12px;font-weight:700;padding:2px 8px;border-radius:8px;color:${c};background:${bg}">${txt}</em>`;
+    let h = `<b style="font-size:17px">${esc(d.name || code)} 매수 전 점검</b>` + (st ? ` <span style="font-weight:700;color:${SIGTX[st]}">· ${SIG[st][1]}</span>` : '');
+    if ((d.bad || []).length) h += `<div class="warn" style="margin:10px 0 0">금지 규칙 ${d.bad.length}개 해당 — 사지 않는 것이 규칙</div>`;
+    if (d.hold) h += `<div style="display:flex;gap:8px;margin-top:12px">${tile('평단', fmt(d.hold.avg), fmt(d.hold.qty) + '주')}${tile('수익률', d.hold.ret == null ? '-' : pct(d.hold.ret))}${tile('손절가', fmt(d.hold.stop), '평단 −8%')}</div>`;
+    else if (d.sizing) h += `<div style="display:flex;gap:8px;margin-top:12px">${tile('첫 매수', fmt(Math.round(d.sizing.amt / 1e4)) + '만', d.sizing.half ? '노랑: 절반' : '총자산 5%')}${tile('수량', fmt(d.sizing.qty) + '주', '실제 ' + fmt(Math.round(d.sizing.qty * d.sizing.px / 1e4)) + '만')}${tile('손절가', fmt(d.sizing.stop), '−8%')}</div>`;
+    h += '<div style="margin-top:14px;font-weight:700">금지 규칙</div>' + (d.rules || []).map(r => `<div style="display:flex;gap:10px;align-items:flex-start;padding:8px 0;border-top:1px solid var(--line)">${r[1] === true ? tag('금지', '#fff', 'var(--down)') : tag('통과', 'var(--ink2)', 'var(--line)')}<div><b style="font-size:14px">${esc(r[0])}</b><div class="small">${esc(r[2] || '')}</div></div></div>`).join('');
+    h += '<div style="margin-top:12px;font-weight:700">참고</div>' + (d.refs || []).map(r => `<div style="display:flex;gap:10px;align-items:flex-start;padding:8px 0;border-top:1px solid var(--line)">${r[1] === true ? tag('좋음', '#1b64da', 'rgba(49,130,246,.14)') : r[1] === false ? tag('주의', '#c2610c', 'rgba(255,159,26,.18)') : tag('보통', 'var(--ink2)', 'var(--line)')}<div><b style="font-size:14px">${esc(r[0])}</b><div class="small">${esc(r[2] || '')}</div></div></div>`).join('');
+    sheet(h + `<p class="small" style="margin-top:10px">${esc(d.ts || '')} · 투자 판단은 본인 책임</p>`);
+  }).catch(e => sheet(`<b style="font-size:17px">매수 전 점검</b><p class="empty">${e.message === 'NOAPI' ? 'PC 연결이 안 되어 있습니다.' : esc(e.message)}</p>`));
+}
+
+// ── 11-29 매매일지 (기록 탭 날짜 → 체결마다 '일지'. PC cache/journal.json + 기록/매매일지.xlsx)
+let JN = null;
+function jnLoad(then) { if (JN || !API || DEMO) return then && then(); apiGet('/api/journal').then(j => { JN = j.entries || {}; }).catch(() => {}).then(() => then && then()); }
+const JOPT = {kind: ['신고가 돌파', '20일선 돌파', '눌림', '일정매매', '재매수', '지수 바텀피싱', '뉴스·테마', '기타'], conf: ['분석', '직감', '남의 추천'],
+  chase: ['아니오', '예'], plan: ['예', '아니오'], feel: ['차분', '확신', '조급(놓칠까 봐)', '불안', '복구 욕심', '지루함', '흥분']};
+function jnForm(g) {
+  const key = `${g.date}|${g.code}|${g.side}`, e = (JN && JN[key]) || {};
+  const sel = (k, lab) => `<label class="small" style="display:block;margin-top:10px">${lab}</label><select data-j="${k}" style="width:100%;padding:10px;border-radius:10px;border:1px solid var(--line);background:var(--chip);color:var(--ink);font-size:15px"><option value=""></option>${JOPT[k].map(o => `<option ${e[k] === o ? 'selected' : ''}>${o}</option>`).join('')}</select>`;
+  const txt = (k, lab, ph) => `<label class="small" style="display:block;margin-top:10px">${lab}</label><textarea data-j="${k}" rows="2" placeholder="${ph || ''}" style="width:100%;padding:10px;border-radius:10px;border:1px solid var(--line);background:var(--chip);color:var(--ink);font-size:15px;font-family:inherit">${esc(e[k] || '')}</textarea>`;
+  let h = `<b style="font-size:17px">${g.side === 'b' ? '매수' : '매도'} 일지 · ${esc(g.name)}</b><div class="small">${g.date} · ${fmt(g.qty)}주 × ${fmt(g.price)}${g.tags ? ' · 규칙 밖 ' + esc(g.tags) : ''}</div>`;
+  h += g.side === 'b' ? sel('kind', '근거 종류') + txt('why', '근거 한 줄') + sel('conf', '확신의 근거') + sel('plan', '계획에 있던 종목?') + sel('chase', '뉴스 보고 추격?') + sel('feel', '지금 감정') + txt('worst', '최악 대응', '예: 10일선 이탈 시 전량 매도') + txt('sell_plan', '팔 계획', '예: +24%에서 30%, 10일선 이탈 전량')
+    : txt('review', '복기 (실수 패턴)', '잘한 것·실수한 것 한 줄');
+  h += `<button data-jsave style="width:100%;margin-top:14px;padding:13px;border:0;border-radius:12px;background:var(--on);color:var(--onTx);font-size:16px;font-weight:700">저장</button><p class="small" data-jmsg style="margin-top:8px"></p>`;
+  sheet(h);
+  const sh = document.querySelector('.sheet');
+  sh.querySelector('[data-jsave]').onclick = () => {
+    const o = Object.assign({}, g, {gate: g.gate || ''});
+    sh.querySelectorAll('[data-j]').forEach(x => { o[x.dataset.j] = x.value.trim(); });
+    const m = sh.querySelector('[data-jmsg]'); m.textContent = '저장 중…';
+    apiGet('/api/journal?j=' + encodeURIComponent(JSON.stringify(o))).then(r => { JN = r.entries || JN; m.textContent = '저장됨 · ' + (r.xlsx || ''); })
+      .catch(err => { m.textContent = err.message === 'NOAPI' ? 'PC 연결이 안 되어 있습니다.' : err.message; });
+  };
+}
+function jnGroups(f, ds, g) {
+  const m = {};
+  f.forEach(x => { const k = x[1] + '|' + (x[3] > 0 ? 'b' : 's'); const a = m[k] = m[k] || {date: ds, code: x[1], name: x[2], side: x[3] > 0 ? 'b' : 's', qty: 0, amt: 0, tags: '', gate: g === 'closed' ? '🔴' : g === 'select' ? '🟡' : g === 'open' ? '🟢' : ''};
+    a.qty += x[4] || 0; a.amt += (x[4] || 0) * (x[5] || 0); (x[6] || '').split('').forEach(t => { if (!a.tags.includes(t)) a.tags += t; }); });
+  return Object.values(m).map(a => Object.assign(a, {price: a.qty ? Math.round(a.amt / a.qty) : null}));
+}
+
 // ── 시작
+const GO = location.href.match(/[?&#]go=([st]):([A-Za-z0-9_]+)/);     // 11-29 알림 버튼: go=t:탭 / go=s:종목코드
+if (GO && GO[1] === 't' && TABS[GO[2]]) cur = GO[2];
 show();
 let API = null;
-load('api.json').then(j => { API = j && j.url; }).catch(() => {});
+load('api.json').then(j => { API = j && j.url; if (API && D.s && D.s.code && document.getElementById('anbox')) anDraw(D.s.code); }).catch(() => {});
 function apiReady() { return API ? Promise.resolve(true) : load('api.json').then(j => { API = j && j.url; return !!API; }).catch(() => false); }
 async function apiGet(p) { if (!API || !KEY) throw new Error('NOAPI'); const r = await fetch(API + p, {headers: {'X-Key': KEY}, cache: 'no-store'}); const j = await r.json().catch(() => ({})); if (!r.ok) throw new Error(j.err || ('PC 응답 ' + r.status)); return j; }
+if (GO && GO[1] === 's') { const c = GO[2]; const go = () => { const x = MASTER ? Object.entries(MASTER).find(e => e[1] === c) : null; openDetail([{code: c, name: (x && x[0]) || c}], 0, '알림'); }; setTimeout(() => apiReady().then(go), 800); }
 load('macro/summary.json').then(j => { MACRO = j; if (cur === 'home') vHome(); }).catch(() => {});
 load('data.json').then(j => { HOME = j; HOME.watch = HOME.watch || []; if (cur === 'home') vHome(); }).catch(e => { homeErr = e; if (cur === 'home') vHome(); });
 load('master.json').then(j => { MASTER = j; }).catch(() => {});
