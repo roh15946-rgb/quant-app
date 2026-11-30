@@ -1223,11 +1223,42 @@ function viewGhost() {          // 앞으로의 모양 = 점선·반투명 (일�
     ls.setData(d); VSER.push({s: ls});
   });
   const at = k => gc[Math.max(0, Math.min(gc.length - 1, k - 1))];
-  const mk = VIEW === 'mm'
-    ? (good ? [[pts[1][0], 'belowBar', 'arrowUp', '눌림'], [pts[3][0], 'aboveBar', 'arrowDown', '피벗 돌파']] : [[pts[2][0], 'aboveBar', 'arrowDown', '50일선 이탈']])
-    : (good ? [[pts[1][0], 'aboveBar', 'arrowDown', '오름'], [pts[2][0], 'belowBar', 'arrowUp', '30주선 위 눌림']] : [[pts[2][0], 'aboveBar', 'arrowDown', '30주선 이탈']]);
-  try { cs.setMarkers(mk.map(([k, pos, shape, text]) => ({time: at(k).time, position: pos, color: col, shape, text: (good ? '좋음: ' : '피함: ') + text}))); } catch (e) {}
-  const lv = VIEW === 'mm' ? [[v.piv, '피벗'], [v.m50, '50일선']] : [[v.m150, '30주선']];
+  // 11-30 매수·매도 타이밍 (우리 규칙: 손절 −8% · 1차 익절 +24%(30%) · 10일선 이탈 매도)
+  const gma = n => t => maAt(all, n, n0 + t);           // 앞으로 t번째 봉의 이평
+  const m50f = gma(50), m150f = gma(150), m10f = gma(10);
+  const ev = [];                                          // [봉 번호, 위/아래, 모양, 글, 색]
+  const BUY = '#e0283a', SELL = '#2f6bff', NOTE = col;
+  let buyT = null;
+  if (good) {
+    if (VIEW === 'mm') {
+      ev.push([pts[1][0], 'belowBar', 'circle', '눌림', NOTE]);
+      buyT = gc.findIndex(x => x.close > v.piv) + 1 || pts[3][0];
+      ev.push([buyT, 'belowBar', 'arrowUp', '매수 · 피벗 돌파', BUY]);
+    } else {
+      ev.push([pts[2][0], 'belowBar', 'circle', '30주선 위 눌림', NOTE]);
+      buyT = pts[2][0] + 1 + gc.slice(pts[2][0]).findIndex((x, k) => k > 0 && x.close > gc[pts[2][0] + k - 1].high);
+      if (buyT <= pts[2][0]) buyT = pts[2][0] + 2;
+      ev.push([buyT, 'belowBar', 'arrowUp', '매수 · 반등 확인', BUY]);
+    }
+    const bp = at(buyT).close;
+    const s10 = gc.findIndex((x, k) => k + 1 > buyT + 2 && m10f(k + 1) && x.close < m10f(k + 1));
+    if (s10 >= 0) ev.push([s10 + 1, 'aboveBar', 'arrowDown', '매도 · 10일선 이탈', SELL]);
+    const tk = gc.findIndex((x, k) => k + 1 > buyT && x.high >= bp * 1.24);
+    if (tk >= 0) ev.push([tk + 1, 'aboveBar', 'arrowDown', '30% 익절 · +24%', SELL]);
+    [[bp, '매수가'], [bp * 0.92, '손절 −8%'], [bp * 1.24, '익절 +24%']].forEach(([price, title], k) =>
+      VSER.push({p: D.S.candle.createPriceLine({price, color: k === 0 ? BUY : k === 1 ? SELL : '#d26a00', lineWidth: 1, lineStyle: 2, axisLabelVisible: true, title})}));
+  } else {
+    const mf = VIEW === 'mm' ? m50f : m150f, nm = VIEW === 'mm' ? '50일선' : '30주선';
+    let st = gc.findIndex((x, k) => mf(k + 1) && x.close < mf(k + 1));
+    if (st < 0) st = pts[2][0] - 1;
+    ev.push([st + 1, 'aboveBar', 'arrowDown', `매도 · ${nm} 이탈`, SELL]);
+    const s10 = gc.findIndex((x, k) => m10f(k + 1) && x.close < m10f(k + 1));
+    if (s10 >= 0 && s10 < st) ev.push([s10 + 1, 'aboveBar', 'arrowDown', '매도 · 10일선 이탈', SELL]);
+    ev.push([gc.length, 'belowBar', 'square', '새로 매수 금지', NOTE]);
+  }
+  try { cs.setMarkers(ev.filter(e => e[0] >= 1).map(([k, pos, shape, text, color]) => ({time: at(k).time, position: pos, color, shape, text}))
+    .sort((a, b) => a.time < b.time ? -1 : a.time > b.time ? 1 : 0)); } catch (e) {}
+  const lv = VIEW === 'mm' ? [[v.piv, '피벗']] : [[v.m150, '30주선']];
   lv.forEach(([price, title]) => { if (price) VSER.push({p: D.S.candle.createPriceLine({price, color: col, lineWidth: 1, lineStyle: 1, axisLabelVisible: true, title})}); });
   try { D.c1.timeScale().scrollToPosition(26, false); } catch (e) {}
 }
