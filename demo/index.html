@@ -223,7 +223,7 @@ function rsTier(v) {     // 제미나이 명세 A(라이트)·B(다크): [배경
   return dk ? [T[2], T[3]] : [T[0], T[1]];
 }
 function rsBox(v, inl) { const [bg, fg] = rsTier(v); return `<${inl ? 'span' : 'div'} class="rs" style="background:${bg}${inl ? ';display:inline-flex' : ''}"><i style="color:${fg}">RS</i><b style="color:${fg}">${v == null ? '-' : Math.round(v)}</b></${inl ? 'span' : 'div'}>`; }
-const SV = {mode: LS.get('smode', 'date'), date: null, grp: 'all', open: LS.get('sopen', {})};
+const SV = {rkp: 'w', mode: LS.get('smode', 'date'), date: null, grp: 'all', open: LS.get('sopen', {})};
 function stars() { return LS.get('stars', []); }
 // 종목 검색: 입력칸은 다시 그리지 않고(한글 조합 유지) 아래 목록만 바꿈
 let MASTER = null;
@@ -260,13 +260,13 @@ function drillHead(title, sub, rs) {
     <b style="font-size:19px;flex:1">${esc(title)}</b>${rs != null ? rsBox(rs, 1) : ''}${sub ? `<span style="font-weight:700;color:var(--ink2)">${esc(sub)}</span>` : ''}</div>`;
 }
 function drillBack() { SV.cat = SV.rk = null; vStocks(); }
-function secCard(name, its, kind, rank, rs, short) {      // 11-30 섹터 카드: 왼쪽 색 띠 = 가장 높은 RS 단계
+function secCard(name, its, kind, rank, rs, short, chg) {      // 11-30 섹터 카드: 왼쪽 색 띠 = 가장 높은 RS 단계
   const top = its.slice().sort((a, b) => (b.rs || 0) - (a.rs || 0)), best = rs != null ? rs : (top[0] && top[0].rs), [bg, fg] = rsTier(best);
   const names = top.slice(0, 3).map(x => esc(x.name)).join(' · ');
   return `<div data-${kind}="${esc(name)}" style="display:flex;align-items:center;gap:12px;padding:14px 14px;margin:8px 0;border-radius:16px;background:var(--card);border:1px solid var(--line);cursor:pointer"><span style="flex:none;width:4px;align-self:stretch;border-radius:2px;background:${fg};opacity:.8"></span>
     ${rank ? `<b style="width:22px;font-size:17px;color:${fg}">${rank}</b>` : ''}
     <div style="flex:1;min-width:0"><b style="font-size:16.5px">${esc(short || name)}</b><div style="font-size:13px;color:var(--ink2);margin-top:3px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${names || '-'}</div></div>
-    <div style="text-align:right;flex:none">${rsBox(best, 1)}<div style="font-size:12px;font-weight:700;color:var(--ink3);margin-top:2px">${its.length}종목</div></div>
+    <div style="text-align:right;flex:none">${rsBox(best, 1)}<div style="font-size:12px;font-weight:700;color:var(--ink3);margin-top:2px">${chg ? chg + ' · ' : ''}${its.length}종목</div></div>
     <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="color:var(--ink3);flex:none"><path d="M9 6l6 6-6 6"/></svg></div>`;
 }
 function vStocks() {
@@ -330,8 +330,10 @@ function vStocks() {
       label = r.short || r.name;
     } else {
       SV.rk = null;
-      h += `<section style="padding:10px 16px 8px"><div class="hd" style="padding:0 4px 6px"><b style="font-size:15px">주도 섹터 순위</b><span class="small">${esc(R.date || '')}</span></div>`
-        + R.rows.map((r, i) => secCard(r.name, (r.members || []), 'rk', i + 1, r.rs, r.short)).join('') + '</section>';
+      const PV = (R.prev || {})[SV.rkp] || null, chg = (name, i) => { if (!PV) return ''; const o = PV.rank[name];
+        return o == null ? '<b style="font-size:11px;color:var(--good)">NEW</b>' : o > i + 1 ? `<b style="font-size:11px;color:var(--up)">▲${o - i - 1}</b>` : o < i + 1 ? `<b style="font-size:11px;color:var(--down)">▼${i + 1 - o}</b>` : '<b style="font-size:11px;font-weight:600;color:var(--ink3)">-</b>'; };
+      h += `<section style="padding:10px 16px 8px"><div class="hd" style="padding:0 4px 6px"><b style="font-size:15px">주도 섹터 순위 <span class="small" style="font-weight:500">${esc(R.date || '')}</span></b><div class="chips">${[['w', '1주 전'], ['m', '1개월 전']].map(([k, t]) => `<button class="chip ${SV.rkp === k ? 'on' : ''}" data-rkp="${k}">${t}</button>`).join('')}</div></div>`
+        + R.rows.map((r, i) => secCard(r.name, (r.members || []), 'rk', i + 1, r.rs, r.short, chg(r.name, i))).join('') + '</section>';
       label = '주도 섹터';
     }
   } else {
@@ -350,6 +352,7 @@ function vStocks() {
   P.querySelectorAll('[data-rk]').forEach(b => b.onclick = () => { SV.rk = b.dataset.rk; vStocks(); window.scrollTo(0, 0); });
   P.querySelectorAll('[data-cat]').forEach(b => b.onclick = () => { SV.cat = b.dataset.cat; vStocks(); window.scrollTo(0, 0); });
   P.querySelectorAll('[data-dback]').forEach(b => b.onclick = drillBack);
+  P.querySelectorAll('[data-rkp]').forEach(b => b.onclick = () => { SV.rkp = b.dataset.rkp; vStocks(); });
   const drill = (SV.mode === 'sector' && SV.cat) || (SV.mode === 'rank' && SV.rk);
   if (tg && tg.BackButton && document.getElementById('detail').style.display !== 'block') drill ? tg.BackButton.show() : tg.BackButton.hide();
   const list = rows.map(x => ({code: x.code, name: x.name}));
@@ -431,7 +434,8 @@ function vHold() {
   const tot = H.total || 0, cashw = tot ? (H.cash || 0) / tot : null;
   let h = hdr('보유', `<span class="small">${esc(H.ts)}</span>`);
   h += `<section><div style="display:flex;gap:8px"><div class="tile"><div class="small">총자산</div><b>${fmt(tot)}</b></div><div class="tile"><div class="small">주식</div><b>${tot ? Math.round((H.stock || 0) / tot * 100) + '%' : '-'}</b></div><div class="tile"><div class="small">현금</div><b>${cashw == null ? '-' : Math.round(cashw * 100) + '%'}</b></div></div>
-    ${gs ? `` : ''}</section>`;
+    ${(() => { const L = R.filter(r => r.cur != null && r.stop != null && r.qty).reduce((a, r) => a + Math.max(0, r.cur - r.stop) * r.qty, 0), p = tot ? L / tot * 100 : 0;
+      return `<div style="display:flex;justify-content:space-between;align-items:baseline;margin-top:12px;padding-top:12px;border-top:1px solid var(--line2)"><span style="font-size:13px;color:var(--ink2)">전량 손절 시</span>${L > 0 ? `<b style="font-size:15px;color:var(--down)">−${p.toFixed(1)}% · −${fmt(Math.round(L))}원</b>` : '<b style="font-size:15px;color:var(--ink3)">0.0%</b>'}</div>`; })()}</section>`;
   if (!R.length) h += '<section><p class="empty">보유 종목이 없습니다.</p></section>';
   const known = latestMap();
   R.forEach(r => {
@@ -501,6 +505,20 @@ function perfDraw() { if (!PERFD) return; const S = [];
   if (PERFD.qs.length) S.push({d: PERFD.qs, c: '#5cbf86', w: 1.5, last: false}); if (PERFD.ks.length) S.push({d: PERFD.ks, c: '#e0709a', w: 1.5, last: false}); if (PERFD.my) S.push({d: PERFD.my, c: '#3b4fd9', w: 2.5});
   mini('r_perf', S, {refs: [[0, css('--ink3')]], fmt: p => (p >= 0 ? '+' : '') + p.toFixed(1) + '%'}); }
 let RM = null;
+let RULEP = 'all';
+function ruleCard(T) {      // 11-30 규칙 준수 vs 위반 (완료 매매 t = [.., 매도일, .., 손익원, 수익률, 규칙 밖 표시])
+  const ym = new Date(Date.now() + 9 * 36e5).toISOString().slice(0, 7), V = RULEP === 'mon' ? T.filter(t => String(t[1]).startsWith(ym)) : T;
+  const st = a => { if (!a.length) return null; const w = a.filter(t => (t[3] || 0) > 0), l = a.filter(t => (t[3] || 0) < 0);
+    const aw = w.length ? w.reduce((s, t) => s + t[3], 0) / w.length : 0, al = l.length ? Math.abs(l.reduce((s, t) => s + t[3], 0) / l.length) : 0;
+    const pnl = a.reduce((s, t) => s + (t[3] || 0), 0), cost = a.reduce((s, t) => s + (t[4] ? Math.abs(t[3] / t[4]) : 0), 0);
+    return {n: a.length, win: w.length / a.length * 100, pf: al ? aw / al : null, cum: cost ? pnl / cost * 100 : null}; };
+  const kv = (k, v, c) => `<div style="display:flex;justify-content:space-between;align-items:baseline;margin-top:6px"><span style="font-size:12px;color:var(--ink2)">${k}</span><b style="font-size:14px;${c ? 'color:' + c : ''}">${v}</b></div>`;
+  const tile = (lab, col, x) => `<div class="tile"><div style="display:flex;justify-content:space-between;align-items:center"><span style="font-size:13px;font-weight:700"><span style="color:${col}">●</span> ${lab}</span><b style="font-size:13px">${x ? x.n + '건' : '0건'}</b></div>
+    ${x ? kv('승률', x.win.toFixed(1) + '%') + kv('손익비', x.pf == null ? '-' : x.pf.toFixed(2)) + kv('누적 손익', x.cum == null ? '-' : (x.cum >= 0 ? '+' : '−') + Math.abs(x.cum).toFixed(1) + '%', x.cum == null ? 'var(--ink3)' : x.cum >= 0 ? 'var(--up)' : 'var(--down)')
+      : kv('승률', '-', 'var(--ink3)') + kv('손익비', '-', 'var(--ink3)') + kv('누적 손익', '-', 'var(--ink3)')}</div>`;
+  return `<section><div style="display:flex;justify-content:space-between;align-items:center"><b style="font-size:16px">규칙 성과</b><div class="chips">${[['mon', '이번 달'], ['all', '전체']].map(([k, t]) => `<button class="chip ${RULEP === k ? 'on' : ''}" data-rulep="${k}">${t}</button>`).join('')}</div></div>
+    <div class="grid2" style="margin-top:12px">${tile('규칙 준수', 'var(--good)', st(V.filter(t => !t[5])))}${tile('규칙 위반', 'var(--bad)', st(V.filter(t => t[5])))}</div></section>`;
+}
 function vRecord() {
   if (!TD.record && !TE.record) return tabData('record', vRecord);
   if (TE.record) return tabErr('record', '기록');
@@ -519,7 +537,7 @@ function vRecord() {
       <span style="font-size:13px;font-weight:600;color:${g ? 'var(--ink)' : 'var(--ink3)'}">${d}</span><span style="width:8px;height:8px;border-radius:50%;background:${g ? SIG[g][0] : 'transparent'}"></span>
       <span style="font-size:9.5px;color:var(--ink2);height:11px">${f.length ? f.length + '건' : ''}</span></div>`;
   }
-  let h = hdr('기록', `<span class="small">${esc(RC.ts)}</span>`) + perfHTML(RC);
+  let h = hdr('기록', `<span class="small">${esc(RC.ts)}</span>`) + perfHTML(RC) + ruleCard(T);
   h += `<section><div style="display:flex;justify-content:space-between;align-items:center"><button class="chip" data-mo="-1">‹</button><b style="font-size:17px">${Y}년 ${Mo}월</b><button class="chip" data-mo="1">›</button></div>
     <div style="display:grid;grid-template-columns:repeat(7,1fr);gap:5px;margin-top:12px;text-align:center" class="small">${'일월화수목금토'.split('').map(x => `<div>${x}</div>`).join('')}</div>
     <div style="display:grid;grid-template-columns:repeat(7,1fr);gap:5px;margin-top:4px">${cells}</div>
@@ -533,6 +551,7 @@ function vRecord() {
   page(h); perfDraw();
   document.querySelectorAll('[data-perf]').forEach(b => b.onclick = () => { PERF = b.dataset.perf; LS.set('perf_p', PERF); killMini(); vRecord(); });
   document.querySelectorAll('[data-mo]').forEach(b => b.onclick = () => { const d = new Date(Y, Mo - 1 + Number(b.dataset.mo), 1); RM = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`; killMini(); vRecord(); });
+  document.querySelectorAll('[data-rulep]').forEach(b => b.onclick = () => { RULEP = b.dataset.rulep; vRecord(); });
   document.querySelectorAll('[data-day]').forEach(b => b.onclick = () => {
     const ds = b.dataset.day, f = byDay[ds] || [], g = gmap[ds], ex = T.filter(t => t[1] === ds), JG = jnGroups(f, ds, g);
     sheet(`<b style="font-size:17px">${ds}</b>${g ? ` <span style="font-weight:700;color:${SIGTX[g]}">· ${SIG[g][1]} (${HEAD[g]})</span>` : ' <span class="small">· 휴장 또는 자료 없음</span>'}
@@ -1067,7 +1086,9 @@ function buyCheck(code) {
     let h = `<b style="font-size:17px">${esc(d.name || code)} 매수 전 점검</b>` + (st ? ` <span style="font-weight:700;color:${SIGTX[st]}">· ${SIG[st][1]}</span>` : '');
     if ((d.bad || []).length) h += `<div class="warn" style="margin:10px 0 0">금지 규칙 ${d.bad.length}개 해당 — 사지 않는 것이 규칙</div>`;
     if (d.hold) h += `<div style="display:flex;gap:8px;margin-top:12px">${tile('평단', fmt(d.hold.avg), fmt(d.hold.qty) + '주')}${tile('수익률', d.hold.ret == null ? '-' : pct(d.hold.ret))}${tile('손절가', fmt(d.hold.stop), '평단 −8%')}</div>`;
-    else if (d.sizing) h += `<div style="display:flex;gap:8px;margin-top:12px">${tile('첫 매수', fmt(Math.round(d.sizing.amt / 1e4)) + '만', d.sizing.half ? '노랑: 절반' : '총자산 5%')}${tile('수량', fmt(d.sizing.qty) + '주', '실제 ' + fmt(Math.round(d.sizing.qty * d.sizing.px / 1e4)) + '만')}${tile('손절가', fmt(d.sizing.stop), '−8%')}</div>`;
+    else if (d.sizing) h += `<div style="display:flex;gap:8px;margin-top:12px">${tile('첫 매수', fmt(Math.round(d.sizing.amt / 1e4)) + '만', d.sizing.half ? '노랑: 절반' : '총자산 5%')}${tile('수량', fmt(d.sizing.qty) + '주', '실제 ' + fmt(Math.round(d.sizing.qty * d.sizing.px / 1e4)) + '만')}${tile('손절가', fmt(d.sizing.stop), '−8%')}</div>`
+      + (d.sizing.amt ? (() => { const tot = d.sizing.amt / (d.sizing.half ? 0.025 : 0.05), loss = d.sizing.qty * d.sizing.px * 0.08 / tot * 100;
+        return `<div style="display:flex;justify-content:space-between;align-items:center;margin-top:10px;padding-top:10px;border-top:1px solid var(--line2)"><span style="font-size:13px;color:var(--ink2)">손절 시 계좌</span><b style="font-size:14px;color:var(--down)">−${loss.toFixed(1)}%</b></div>`; })() : '');
     h += '<div style="margin-top:14px;font-weight:700">금지 규칙</div>' + (d.rules || []).map(r => `<div style="display:flex;gap:10px;align-items:flex-start;padding:8px 0;border-top:1px solid var(--line)">${r[1] === true ? tag('금지', '#fff', 'var(--down)') : tag('통과', 'var(--ink2)', 'var(--line)')}<div><b style="font-size:14px">${esc(r[0])}</b><div class="small">${esc(r[2] || '')}</div></div></div>`).join('');
     h += '<div style="margin-top:12px;font-weight:700">참고</div>' + (d.refs || []).map(r => `<div style="display:flex;gap:10px;align-items:flex-start;padding:8px 0;border-top:1px solid var(--line)">${r[1] === true ? tag('좋음', 'var(--good)', 'var(--goodbg)') : r[1] === false ? tag('주의', '#c2610c', 'rgba(255,159,26,.18)') : tag('보통', 'var(--ink2)', 'var(--line)')}<div><b style="font-size:14px">${esc(r[0])}</b><div class="small">${esc(r[2] || '')}</div></div></div>`).join('');
     sheet(h + `<p class="small" style="margin-top:10px">${esc(d.ts || '')}</p>`);
