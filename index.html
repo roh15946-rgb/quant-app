@@ -662,11 +662,12 @@ function renderDetail() {
         ${ckc('고점 흐름', k.peak_ok, k.peak == null ? '-' : '60일 고점 ' + pct(k.peak, 0))}${ckc('RS', k.rs >= 80 ? true : (k.rs == null ? null : (k.rs < 50 ? false : null)), k.rs == null ? '-' : Math.round(k.rs))}
         ${ckc('수급 빈집', k.vacant == null ? (tags.length ? true : null) : k.vacant, k.osc == null ? (tags.length ? esc(tags.join(' · ')) : '표시 없음') : (k.vacant ? '빈집 ' : '아님 ') + k.osc.toFixed(2) + '%' + (tags.some(t => t.includes('입주')) ? ' · 입주' : ''))}${ckc('공시', disc ? (disc.includes('회피') || disc.includes('주의') ? false : true) : null, disc ? esc(disc.replace('공시 ', '')) : '60일 표시 없음')}</div>
       </section>
+    <section id="viewbox"></section>
     <section><div style="display:flex;justify-content:space-between;align-items:baseline"><b style="font-size:15px">수급 빈집 오실레이터</b>
       ${k.osc == null ? '' : `<span style="font-size:13px;font-weight:700;color:${k.vacant ? 'var(--down)' : 'var(--up)'}">${k.vacant ? '빈집' : '보유 중'} · ${k.osc.toFixed(2)}%</span>`}</div>
       ${s.osc && s.osc.length ? '<div id="c4"></div>' : '<p class="empty">수급 자료 없음 (다음 자료 갱신부터)</p>'}</section>
     <section id="anbox"></section>
-    <section><div style="font-size:15px;font-weight:700;margin-bottom:8px">내 메모 <span class="small" style="font-weight:500">· 이 폰에 저장</span></div>
+    <section><div style="font-size:15px;font-weight:700;margin-bottom:8px">내 메모</div>
       <textarea id="memo" placeholder="왜 봤는지 한 줄">${esc(LS.get('memo_' + s.code, ''))}</textarea></section>
     <div class="dnav"><button data-p>‹ 이전</button><span class="small">${esc(s.ts || '')} 자료</span><button data-n>다음 ›</button></div>`;
   bindHead();
@@ -833,14 +834,16 @@ function chart() {
       <table class="ftab"><thead><tr><th>${per === 'w' ? '주' : '날짜'}</th><th>외국인</th><th>기관</th><th>합계</th><th>종가</th></tr></thead><tbody>${fl.slice(-60).reverse().map(x =>
       `<tr><td>${x.time.slice(2).replace(/-/g, '/')}</td><td>${c(x.frn)}</td><td>${c(x.ins)}</td><td>${c(x.frn + x.ins)}</td><td>${fmt(x.close)}</td></tr>`).join('')}</tbody></table>`);
   });
-  oscChart(); if (D.s && D.kind !== 'index') { anLoad(D.s.code); holdMark(D.s.code); buyBtn(); }
+  oscChart(); if (D.s && D.kind !== 'index') { anLoad(D.s.code); holdMark(D.s.code); buyBtn(); VSER = []; viewDraw(); viewGhost(); }
 }
 // 11-29 내가 산 종목: 평단 점선 + 위에 '평단 · 주수 · 수익률' (보유 자료 hold.json)
 function buyBtn() {        // 11-30 매수 전 점검 = 종목명 오른쪽
   const el = document.getElementById('buyslot');
   if (!el || !API || DEMO || !D.s || el.firstChild) return;
   const code = D.s.code;
-  el.innerHTML = '<button class="chip" style="font-weight:700;white-space:nowrap">매수 전 점검</button>';
+  el.innerHTML = '<button style="display:inline-flex;align-items:center;gap:6px;padding:9px 14px;border:0;border-radius:12px;background:#3182f6;color:#fff;font-size:14.5px;font-weight:700;white-space:nowrap;box-shadow:0 2px 8px rgba(49,130,246,.35);cursor:pointer"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M9 11l3 3 8-8"/><path d="M20 12v7a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h9"/></svg>매수 전 점검</button>';
+  el.firstChild.onpointerdown = () => { el.firstChild.style.transform = 'scale(.96)'; };
+  el.firstChild.onpointerup = el.firstChild.onpointerleave = () => { el.firstChild.style.transform = ''; };
   el.firstChild.onclick = () => buyCheck(code);
 }
 function holdMark(code) {
@@ -1097,6 +1100,83 @@ function frDraw() {
   el.querySelectorAll('[data-frs]').forEach(b => b.onclick = () => { FRS = b.dataset.frs; frDraw(); });
   const list = v.map(r => ({code: r[0], name: r[1]}));
   el.querySelectorAll('[data-frc]').forEach(b => b.onclick = () => openDetail(list, list.findIndex(x => x.code === b.dataset.frc), '순매수'));
+}
+// ── 11-30 관점별 점검 (표시만 · 검증 전): 미너비니 추세 템플릿 8개 · 와인스타인 단계(150일선 = 30주선)
+// 그림: 지금까지 = 실선(기존 차트), 앞으로의 모양 = 점선·반투명 (좋은 모양 파랑 / 피할 모양 빨강)
+let VIEW = LS.get('view_k', 'mm'), VSHOW = null, VSER = [];
+function maAt(c, n, i) { if (i < n - 1) return null; let s = 0; for (let k = i - n + 1; k <= i; k++) s += c[k]; return s / n; }
+function viewCalc(s) {
+  const b = s.bars || [], n = b.length; if (n < 60) return null;
+  const c = b.map(x => x[4]), i = n - 1, px = c[i];
+  const m50 = maAt(c, 50, i), m150 = maAt(c, 150, i), m200 = maAt(c, 200, i), m200p = maAt(c, 200, i - 22), m150p = maAt(c, 150, i - 20);
+  const y = b.slice(-250), hi = Math.max(...y.map(x => x[2])), lo = Math.min(...y.map(x => x[3]));
+  const rs = s.checks && s.checks.rs;
+  const ok = (v) => v == null ? null : !!v;
+  const mm = [
+    ['종가 > 150·200일선', ok(m150 && m200 ? px > m150 && px > m200 : null)],
+    ['150일선 > 200일선', ok(m150 && m200 ? m150 > m200 : null)],
+    ['200일선 1개월 상승', ok(m200 && m200p ? m200 > m200p : null)],
+    ['50일선 > 150·200일선', ok(m50 && m150 && m200 ? m50 > m150 && m50 > m200 : null)],
+    ['종가 > 50일선', ok(m50 ? px > m50 : null)],
+    ['52주 저가 +30% 이상', ok(lo ? px >= lo * 1.3 : null)],
+    ['52주 고가 −25% 이내', ok(hi ? px >= hi * 0.75 : null)],
+    ['RS 70 이상', ok(rs == null ? null : rs >= 70)]];
+  const sl = m150 && m150p ? m150 / m150p - 1 : null, up26 = n > 130 ? px / c[i - 130] - 1 : null;
+  let st = null;
+  if (m150 && sl != null) {
+    if (sl > 0.005 && px > m150) st = 2; else if (sl < -0.005 && px < m150) st = 4;
+    else if (Math.abs(sl) <= 0.005) st = px > m150 && up26 != null && up26 > 0.2 ? 3 : 1;
+    else st = sl > 0 ? 1 : 3;
+  }
+  const piv = Math.max(...b.slice(-20).map(x => x[2]));
+  return {mm, mmN: mm.filter(x => x[1] === true).length, st, sl, m50, m150, piv, px, last: b[i][0]};
+}
+const STG = {1: ['1단계 바닥', 'var(--ink2)'], 2: ['2단계 상승', 'var(--up)'], 3: ['3단계 천장', '#b07800'], 4: ['4단계 하락', 'var(--down)']};
+function viewDraw() {
+  const el = document.getElementById('viewbox'); if (!el || !D.s || D.kind !== 'stock') return;
+  const v = viewCalc(D.s); if (!v) { el.innerHTML = ''; return; }
+  const tag = (t) => t === true ? '<em style="font-style:normal;color:#1b64da;font-weight:700">✓</em>' : t === false ? '<em style="font-style:normal;color:var(--down);font-weight:700">✗</em>' : '<em style="font-style:normal;color:var(--ink3)">-</em>';
+  const body = VIEW === 'mm'
+    ? `<div style="display:flex;align-items:baseline;gap:8px;margin-top:10px"><b style="font-size:24px">${v.mmN}<span style="font-size:15px;color:var(--ink2)"> / 8</span></b><span style="font-weight:700;color:${v.mmN === 8 ? 'var(--up)' : v.mmN >= 6 ? '#b07800' : 'var(--ink2)'}">${v.mmN === 8 ? '추세 템플릿 충족' : '미충족'}</span></div>
+       <div class="grid2" style="margin-top:8px">${v.mm.map(x => `<div style="font-size:13.5px;padding:4px 0">${tag(x[1])} ${x[0]}</div>`).join('')}</div>
+       <div style="display:flex;gap:8px;margin-top:8px"><div class="tile"><div class="small">피벗 (20일 고가)</div><b>${fmt(v.piv)}</b><div class="small">${pct(v.piv / v.px - 1)}</div></div><div class="tile"><div class="small">50일선</div><b>${v.m50 ? fmt(v.m50) : '-'}</b><div class="small">${v.m50 ? pct(v.m50 / v.px - 1) : ''}</div></div></div>`
+    : `<div style="margin-top:10px"><b style="font-size:22px;color:${v.st ? STG[v.st][1] : 'var(--ink2)'}">${v.st ? STG[v.st][0] : '-'}</b></div>
+       <div style="display:flex;gap:8px;margin-top:8px"><div class="tile"><div class="small">30주선 (150일)</div><b>${v.m150 ? fmt(v.m150) : '-'}</b><div class="small">${v.m150 ? pct(v.px / v.m150 - 1) : ''}</div></div><div class="tile"><div class="small">30주선 기울기 (4주)</div><b style="color:${(v.sl || 0) >= 0 ? 'var(--up)' : 'var(--down)'}">${v.sl == null ? '-' : pct(v.sl)}</b></div></div>`;
+  el.innerHTML = `<div style="display:flex;justify-content:space-between;align-items:center"><b style="font-size:15px">관점별 점검</b><div class="chips">${[['mm', '미너비니'], ['wn', '와인스타인']].map(([k, t]) => `<button class="chip ${VIEW === k ? 'on' : ''}" data-vk="${k}">${t}</button>`).join('')}</div></div>${body}
+    <div style="display:flex;gap:8px;margin-top:12px">${[['good', '좋은 다음 모양'], ['bad', '피할 모양']].map(([k, t]) => `<button class="chip ${VSHOW === k ? 'on' : ''}" data-vs="${k}" style="flex:1">${t}</button>`).join('')}</div>`;
+  el.querySelectorAll('[data-vk]').forEach(x => x.onclick = () => { VIEW = x.dataset.vk; LS.set('view_k', VIEW); viewDraw(); viewGhost(); });
+  el.querySelectorAll('[data-vs]').forEach(x => x.onclick = () => { VSHOW = VSHOW === x.dataset.vs ? null : x.dataset.vs; viewDraw(); viewGhost(); if (VSHOW) document.getElementById('c1').scrollIntoView({behavior: 'smooth', block: 'center'}); });
+}
+function bizDays(from, k) {      // from 'YYYY-MM-DD' 다음 평일 k개
+  const out = [], d = new Date(from + 'T00:00:00Z');
+  while (out.length < k) { d.setUTCDate(d.getUTCDate() + 1); const w = d.getUTCDay(); if (w && w < 6) out.push(d.toISOString().slice(0, 10)); }
+  return out;
+}
+function viewGhost() {          // 앞으로의 모양 = 점선·반투명 (일봉에서만)
+  VSER.forEach(x => { try { x.s ? D.c1.removeSeries(x.s) : D.S.candle.removePriceLine(x.p); } catch (e) {} }); VSER = [];
+  if (!VSHOW || D.tf !== 'd' || !D.c1 || !D.S || !D.S.candle || !D.s) return;
+  const v = viewCalc(D.s); if (!v) return;
+  const T = bizDays(v.last, 25), p = v.px, good = VSHOW === 'good', col = good ? 'rgba(49,130,246,.65)' : 'rgba(229,53,43,.65)';
+  let pts;
+  if (VIEW === 'mm') {
+    const pb = Math.max(v.m50 || 0, p * 0.95), pv = Math.max(v.piv, p * 1.02);
+    pts = good ? [[0, p], [6, pb], [12, Math.min(pv, pb * 1.04)], [16, pv * 1.01], [24, pv * 1.1]]
+               : [[0, p], [5, p * 0.97], [12, (v.m50 || p * 0.93) * 0.97], [24, (v.m50 || p * 0.93) * 0.88]];
+  } else {
+    const m = v.m150 || p * 0.9;
+    pts = good ? [[0, p], [8, Math.max(p * 1.06, m * 1.08)], [13, Math.max(p * 1.02, m * 1.05)], [24, Math.max(p * 1.12, m * 1.15)]]
+               : [[0, p], [8, Math.min(p * 0.97, m * 1.01)], [14, m * 0.97], [24, m * 0.9]];
+  }
+  const data = [{time: v.last, value: p}];
+  for (let k = 1; k < pts.length; k++) {      // 꼭짓점 사이를 직선으로 채움
+    const [a, va] = pts[k - 1], [z, vz] = pts[k];
+    for (let t = a + 1; t <= z; t++) data.push({time: T[t - 1], value: va + (vz - va) * (t - a) / (z - a)});
+  }
+  const s = D.c1.addLineSeries({color: col, lineWidth: 2, lineStyle: 2, lastValueVisible: false, priceLineVisible: false, crosshairMarkerVisible: false});
+  s.setData(data); VSER.push({s});
+  const lv = VIEW === 'mm' ? [[v.piv, '피벗'], [v.m50, '50일선']] : [[v.m150, '30주선']];
+  lv.forEach(([price, title]) => { if (price) VSER.push({p: D.S.candle.createPriceLine({price, color: col, lineWidth: 1, lineStyle: 1, axisLabelVisible: true, title})}); });
+  try { D.c1.timeScale().scrollToPosition(26, false); } catch (e) {}
 }
 
 // ── 시작
