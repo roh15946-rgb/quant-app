@@ -202,7 +202,7 @@ function vHome() {
   h += `<section style="padding:18px 20px 8px"><div class="chips" style="margin-bottom:4px">${groups.map(k => `<button class="chip ${k === vHome.tab ? 'on' : ''}" data-ht="${k}">${lab(k)} ${W.filter(w => w.group === k).length}</button>`).join('')}</div>`;
   const rows = W.filter(w => w.group === vHome.tab).sort((a, b) => (b.rs || 0) - (a.rs || 0));
   h += rows.length ? rows.map(w => `<div class="row" data-code="${esc(w.code)}">${rsBox(w.rs)}
-    <div class="nm"><b>${esc(w.name)}</b><div class="meta"><span>${esc([w.sector, w.d20 == null ? '' : '20일선 ' + pct(w.d20, 0)].filter(Boolean).join(' · '))}</span>${(w.tags || []).slice(0, 2).map(t => `<em>${esc(t)}</em>`).join('')}${earnBadge(w.code)}</div></div>
+    <div class="nm"><b>${esc(w.name)}</b><div class="meta"><span>${esc([w.sector, w.d20 == null ? '' : '20일선 ' + pct(w.d20, 0)].filter(Boolean).join(' · '))}</span>${(w.tags || []).slice(0, 2).map(t => `<em>${esc(t)}</em>`).join('')}${earnBadge(w.code)}${eqBadge(w)}</div></div>
     <div class="pf"><b>${w.close == null ? '' : fmt(w.close)}</b></div></div>`).join('') : '<p class="empty">오늘 목록 없음</p>';
   h += '</section>';
   const m = D.month;
@@ -273,7 +273,9 @@ function secCard(name, its, kind, rank, rs, short, chg) {      // 11-30 섹터 �
     <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="color:var(--ink3);flex:none"><path d="M9 6l6 6-6 6"/></svg></div>`;
 }
 const FLT = [['mm', '미너비니 7↑', x => (x.mm || 0) >= 7], ['rs', 'RS 90↑', x => (x.rs || 0) >= 90], ['d20', '20일선 위', x => x.d20 != null && x.d20 >= 0],
-  ['vac', '수급 빈집', x => x.vac === true || x.group === 'vacant' || (x.tags || []).some(t => String(t).includes('빈집'))]];
+  ['vac', '수급 빈집', x => x.vac === true || x.group === 'vacant' || (x.tags || []).some(t => String(t).includes('빈집'))],
+  ['c33', '코드33', x => !!(EQ && EQ[x.code] && EQ[x.code].c33)], ['acc', '이익 가속', x => !!(EQ && EQ[x.code] && EQ[x.code].acc)],
+  ['sp', '어닝 서프라이즈', x => spOn(x.code) > 0], ['vcp', 'VCP', x => x.vcp === true]];
 function fltPass(x) { return SV.flt.every(k => { const f = FLT.find(z => z[0] === k); return !f || f[2](x); }); }
 function fltBar() { return `<div class="chips" style="padding:8px 16px 0">${FLT.map(([k, t]) => `<button class="chip ${SV.flt.includes(k) ? 'on' : ''}" data-flt="${k}">${t}</button>`).join('')}</div>`; }
 function vStocks() {
@@ -286,7 +288,7 @@ function vStocks() {
   const ST = stars(); let rows = [], label = '';
   const latest = {}; days.slice().reverse().forEach(d => d.items.forEach(it => { latest[it.code] = Object.assign({}, it, {date: d.date}); }));
   const row = it => `<div class="row" data-code="${esc(it.code)}">${CMP.on && SV.mode === 'sector' && SV.cat ? `<span style="flex:none;width:22px;height:22px;border-radius:6px;border:2px solid ${CMP.sel.some(x => x.code === it.code) ? 'var(--on)' : 'var(--line)'};background:${CMP.sel.some(x => x.code === it.code) ? 'var(--on)' : 'transparent'};color:var(--onTx);display:flex;align-items:center;justify-content:center;font-size:13px;font-weight:800">${CMP.sel.some(x => x.code === it.code) ? '✓' : ''}</span>` : ''}${rsBox(it.rs)}
-    <div class="nm"><b>${esc(it.name)}${ST.includes(it.code) ? `<span class="star">${STAR(true)}</span>` : ''}</b><div class="meta"><span>${esc(SV.mode === 'date' && SV.date !== 'ALL' ? it.sector : (it.date || '').slice(5) + ' 등록 · ' + (it.sector || ''))}</span>${(it.tags || []).slice(0, 1).map(t => `<em>${esc(t)}</em>`).join('')}${earnBadge(it.code)}</div></div>
+    <div class="nm"><b>${esc(it.name)}${ST.includes(it.code) ? `<span class="star">${STAR(true)}</span>` : ''}</b><div class="meta"><span>${esc(SV.mode === 'date' && SV.date !== 'ALL' ? it.sector : (it.date || '').slice(5) + ' 등록 · ' + (it.sector || ''))}</span>${(it.tags || []).slice(0, 1).map(t => `<em>${esc(t)}</em>`).join('')}${earnBadge(it.code)}${eqBadge(it)}</div></div>
     <div class="pf">${(SV.mode === 'date' && SV.date !== 'ALL' ? SV.date : it.date) === (days[0] && days[0].date) ? '<span>최근 등록</span>' : it.perf == null ? '' : `<b style="color:${it.perf >= 0 ? 'var(--up)' : 'var(--down)'}">${pct(it.perf)}</b><span>코스피 대비 ${it.perf_k == null ? '-' : pct(it.perf_k) + 'p'}</span>`}</div></div>`;
   if (false) {
     const q = '';
@@ -342,6 +344,7 @@ function vStocks() {
         return o == null ? '<b style="font-size:11px;color:var(--good)">NEW</b>' : o > i + 1 ? `<b style="font-size:11px;color:var(--up)">▲${o - i - 1}</b>` : o < i + 1 ? `<b style="font-size:11px;color:var(--down)">▼${i + 1 - o}</b>` : '<b style="font-size:11px;font-weight:600;color:var(--ink3)">-</b>'; };
       h += `<section style="padding:10px 16px 8px"><div class="hd" style="padding:0 4px 6px"><b style="font-size:15px">주도 섹터 순위 <span class="small" style="font-weight:500">${esc(R.date || '')}</span></b><div class="chips">${[['w', '1주 전'], ['m', '1개월 전']].map(([k, t]) => `<button class="chip ${SV.rkp === k ? 'on' : ''}" data-rkp="${k}">${t}</button>`).join('')}</div></div>`
         + R.rows.map((r, i) => secCard(r.name, (r.members || []), 'rk', i + 1, r.rs, r.short, chg(r.name, i))).join('') + '</section>';
+      if (LISTS.nh && LISTS.nh.length) h += `<section style="padding:10px 20px 12px"><b style="font-size:15px">52주 신고가 섹터</b>${LISTS.nh.map((r, i) => `<div style="display:flex;justify-content:space-between;padding:8px 0;border-top:${i ? '1px solid var(--line2)' : '0'}"><span style="font-weight:600">${i + 1}. ${esc(r[0])}</span><b>${r[1]}<span class="small"> / ${r[2]}</span></b></div>`).join('')}</section>`;
       label = '주도 섹터';
     }
   } else {
@@ -427,6 +430,12 @@ function vMarket() {
     const tb = (k, n) => { const a = M.flow[k]; if (!a || !a.length) return '';
       return [5, 20].map(d => `<tr><td style="text-align:left;${d === 5 ? 'font-weight:700' : ''}">${d === 5 ? n : ''} <span class="small">${d}일</span></td>${S(a, d).map(v => `<td>${sgn(v)}</td>`).join('')}</tr>`).join(''); };
     h += card('투자자 순매수 누적', '억 원', `<table class="ftab" style="margin-top:8px"><thead><tr><th></th><th>개인</th><th>외국인</th><th>기관</th></tr></thead><tbody>${tb('KOSPI', '코스피')}${tb('KOSDAQ', '코스닥')}</tbody></table>`);
+  }
+  if (CROWD && CROWD.rows && CROWD.rows.length) {         // 12-01 개인 쏠림
+    const C = CROWD;
+    h += card('개인 쏠림', C.date.slice(5), `<div style="display:flex;gap:8px;margin-top:10px"><div class="tile"><div class="small">하락 쪽 순베팅</div><b>${sgn(C.bet)}</b></div><div class="tile"><div class="small">60일 순위</div><b style="color:${C.pct >= 90 ? 'var(--down)' : C.pct <= 10 ? 'var(--up)' : 'var(--ink)'}">${C.pct}</b></div></div>
+      <table class="ftab" style="margin-top:8px"><tbody>${C.items.map(r => `<tr><td style="text-align:left">${esc(r[0])} <span class="small">${r[1] > 0 ? '' : '−'}${Math.abs(r[1])}×</span></td><td>${sgn(r[2])}</td></tr>`).join('')}</tbody></table>` + spark(C.rows.slice(-60).map(x => x[1]), {c: 'var(--ink2)', ref: [[0, 'var(--ink3)']]}), 'crowd');
+    CHS.crowd = ['개인 쏠림 (하락 쪽 순베팅)', [{d: C.rows, c: css('--ink2')}], {refs: [[0, css('--ink3')]], fmt: p => Math.round(p) + '억'}];
   }
   if (M.credit && M.credit.length > 20) {
     const c = M.credit, l = c[c.length - 1], p = c[c.length - 21];
@@ -743,6 +752,7 @@ function anBody(a, k) {
        <div style="display:flex;gap:8px;margin-top:8px">${t((s.qe_label || '다음 분기').slice(2) + ' 컨센서스', s.qe_op == null ? '-' : fmt(s.qe_op) + '억')}${t('컨센서스 30일 변화', s.rev30 == null ? '-' : pct(s.rev30, 0))}</div>` +
       (f.sp ? `<p class="guide">${esc((s.q_label || '').slice(2))} 발표 전 컨센서스 ${fmt(f.sp[1])}억 대비 <b style="color:${f.sp[0] >= 0 ? 'var(--up)' : 'var(--down)'}">${pct(f.sp[0], 0)}</b> (${f.sp[0] >= 0.1 ? '서프라이즈' : f.sp[0] <= -0.1 ? '쇼크' : '부합'})</p>` : '') +
       anBars(f.q || [], '분기') + anBars(f.a || [], '연간'); }
+  if (k === 'eq') return eqHTML(a);
   if (k === 'disc') return (a.disc && a.disc.length) ? a.disc.map(d => `<a href="${esc(d.url || '#')}" target="_blank" rel="noopener" style="display:flex;gap:10px;padding:9px 0;border-top:1px solid var(--line);color:var(--ink);text-decoration:none">
       <span class="small" style="flex:none">${esc(d.date.slice(4, 6))}/${esc(d.date.slice(6, 8))}</span><span style="flex:1;font-size:14px">${d.tag ? `<b>${esc(d.tag)}</b> ` : ''}${esc(d.title || '')}</span></a>`).join('') : '<p class="empty">최근 90일 공시 없음</p>';
   const nm = {fin: '재무 진단', val: '가치 평가', biz: '사업 분석', risk: '리스크 점검'}[k];
@@ -758,7 +768,7 @@ function anBody(a, k) {
 }
 function anDraw(code) {
   const b = document.getElementById('anbox'); if (!b) return;
-  b.innerHTML = `<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px"><span style="font-size:15px;font-weight:700">종목 분석</span></div><div class="seg">${[['fund', '실적'], ['disc', '공시'], ['fin', '재무'], ['val', '가치'], ['biz', '사업'], ['risk', '리스크']].map(([k, t]) => `<button class="${ANK === k ? 'on' : ''}" data-an="${k}">${t}</button>`).join('')}</div><div style="margin-top:10px">${anBody(AN[code], ANK)}</div>`;
+  b.innerHTML = `<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px"><span style="font-size:15px;font-weight:700">종목 분석</span></div><div class="seg">${[['fund', '실적'], ['eq', '실적 질'], ['disc', '공시'], ['fin', '재무'], ['val', '가치'], ['biz', '사업'], ['risk', '리스크']].map(([k, t]) => `<button class="${ANK === k ? 'on' : ''}" data-an="${k}">${t}</button>`).join('')}</div><div style="margin-top:10px">${anBody(AN[code], ANK)}</div>`;
   b.querySelectorAll('[data-an]').forEach(x => x.onclick = () => { ANK = x.dataset.an; LS.set('an_k', ANK); anDraw(code); });
   b.querySelectorAll('.antx a').forEach(x => { x.target = '_blank'; x.rel = 'noopener'; });
   b.querySelectorAll('[data-ai]').forEach(x => x.onclick = () => anAI(code, x.dataset.ai));
@@ -1399,6 +1409,46 @@ function earnBadge(code) {        // 7거래일 이내만
     : `<em style="font-style:normal;font-size:11px;font-weight:600;padding:1px 6px;border-radius:6px;color:var(--ink3);background:var(--chip)">실적 예상</em>`;
 }
 load('earn.json').then(j => { EARN = j; if (cur === 'stocks') vStocks(); else if (cur === 'home') vHome(); else if (cur === 'hold') vHold(); }).catch(() => {});
+// ── 12-01 실적 질 (eq.json 목록 요약 / 종목 분석 a.eq) · 개인 쏠림 (crowd.json)
+let EQ = null, CROWD = null;
+load('eq.json').then(j => { EQ = j; if (cur === 'stocks') vStocks(); else if (cur === 'home') vHome(); }).catch(() => {});
+load('crowd.json').then(j => { CROWD = j; if (cur === 'market') vMarket(); }).catch(() => {});
+function spOn(code) {            // 서프라이즈: 발표 후 20거래일 안이면 차이 비율, 아니면 null
+  const e = EQ && EQ[code]; if (!e || e.sp == null || !e.ad) return null;
+  return bizBetween(e.ad, kstToday()) <= 20 ? e.sp : null;
+}
+const BDG = (t, c, b) => `<em style="font-style:normal;font-size:11px;font-weight:700;padding:1px 6px;border-radius:6px;color:var(${c});background:var(${b})">${t}</em>`;
+function eqBadge(it) {           // 경고 → 코드33 → 서프라이즈 → 가속, 최대 2개
+  const e = EQ && EQ[it.code] || {}, sp = spOn(it.code), out = [];
+  if (it.ex) out.push(BDG('이탈', '--bad', '--badbg'));
+  if (it.lowper) out.push(BDG('경기 고점', '--amber', '--amberbg'));
+  if (e.c33) out.push(BDG('코드33', '--good', '--goodbg'));
+  if (sp != null) out.push(sp > 0 ? BDG('서프라이즈 ' + pct(sp, 0), '--up', '--chip') : sp <= -0.1 ? BDG('쇼크 ' + pct(sp, 0), '--down', '--chip') : '');
+  if (e.acc && !e.c33) out.push(BDG('가속', '--good', '--goodbg'));
+  if (it.rs != null && it.rs < 70) out.push(BDG('후발', '--ink3', '--chip'));
+  return out.filter(Boolean).slice(0, 2).join('');
+}
+const gp = v => v === '흑전' ? '흑전' : pct(v, 0);
+function eqHTML(a) {
+  const e = a.eq; if (!e || !e.rows || !e.rows.length) return '<p class="empty">DART 분기 실적이 없습니다.</p>';
+  const s = (a.fund || {}).s || {}, sp = (a.fund || {}).sp;
+  const mk = (v, warn) => v == null ? '<b style="color:var(--ink3)">–</b>' : v ? `<b style="color:var(${warn ? '--bad' : '--good'})">${warn ? '!' : '✓'}</b>` : '<b style="color:var(--ink3)">✗</b>';
+  const ln = (n, v, val, warn) => `<div style="display:flex;align-items:center;gap:10px;padding:8px 0;border-top:1px solid var(--line2)"><span style="width:16px;text-align:center">${mk(v, warn)}</span><span style="flex:1;font-size:14px;font-weight:600">${n}</span><span style="font-size:13px;font-weight:700;color:var(--ink2)">${val || ''}</span></div>`;
+  const R = e.react || {};
+  let h = `<div style="display:flex;gap:8px">${[[e.q ? e.q.slice(2) + ' 영업이익' : '영업이익', gp(e.g)], ['매출', gp(e.gr)], ['2분기 평균', e.avg2 === 'up' ? '↑' : e.avg2 === 'down' ? '↓' : '-']].map(([n, v]) => `<div class="tile"><div class="small">${n}</div><b>${v}</b></div>`).join('')}</div>`;
+  h += '<div style="margin-top:10px">' + [
+    ['견조한 분기', e.strong], ['이익 가속', e.acc], ['매출 가속', e.rev_acc], ['이익률 확대', e.margin], ['코드 33', e.c33],
+    ['연간 증가', e.annual, e.ttm != null ? fmt(e.ttm) + '억' : ''], ['연간 박스권 돌파', e.box], ['실적 개선', e.turn, e.cagr3 != null ? '3년 ' + pct(e.cagr3, 0) : ''],
+    ['어닝 서프라이즈', sp ? sp[0] > 0 : null, sp ? pct(sp[0], 0) : ''], ['추정치 상향', s.rev30 == null ? null : s.rev30 > 0, s.rev30 == null ? '' : pct(s.rev30, 1)],
+  ].map(r => ln(r[0], r[1], r[2])).join('') + [
+    ['비용형 이익', e.costcut], ['증가율 감소', e.slow], ['재고', e.inv, e.inv_g != null ? pct(e.inv_g, 0) : ''], ['매출채권', e.recv, e.recv_g != null ? pct(e.recv_g, 0) : ''],
+  ].map(r => ln(r[0], r[1], r[2], 1)).join('') + '</div>';
+  if (R.date) h += `<div style="font-size:15px;font-weight:700;margin-top:14px">발표 후 반응 <span class="small">${R.date.slice(5).replace('-', '/')}</span></div>
+    <div style="display:flex;gap:8px;margin-top:8px">${[['다음 날', R.d1 == null ? '-' : `<span style="color:${R.d1 >= 0 ? 'var(--up)' : 'var(--down)'}">${pct(R.d1, 1)}</span>`],
+      ['5일 유지', R.hold == null ? '-' : R.hold ? '✓' : '✗'], ['20일', R.r20 == null ? '-' : `<span style="color:${R.fail ? 'var(--bad)' : R.r20 >= 0 ? 'var(--up)' : 'var(--down)'}">${pct(R.r20, 1)}</span>`]].map(([n, v]) => `<div class="tile"><div class="small">${n}</div><b>${v}</b></div>`).join('')}</div>`;
+  h += `<table class="ftab" style="margin-top:12px"><thead><tr><th style="text-align:left">분기</th><th>영업이익</th><th>증가율</th><th>매출</th><th>이익률</th></tr></thead><tbody>${e.rows.slice().reverse().map(r => `<tr><td style="text-align:left">${esc(r[0].slice(2))}</td><td>${fmt(r[2])}</td><td>${r[3] == null ? '-' : gp(r[3])}</td><td>${r[4] == null ? '-' : gp(r[4])}</td><td>${r[5] == null ? '-' : (r[5] * 100).toFixed(1) + '%'}</td></tr>`).join('')}</tbody></table>`;
+  return h;
+}
 // 거시 일정 (한국 시각 날짜). FOMC = 결정 다음 날 새벽, CPI = 발표일 밤. 출처: 연준(2026-11-12 수정 일정)·BLS·한국은행
 const MACRO_EV = [['2026-12-10', 'FOMC'], ['2027-01-28', 'FOMC'], ['2027-03-18', 'FOMC'], ['2027-04-29', 'FOMC'], ['2027-06-10', 'FOMC'], ['2027-07-29', 'FOMC'], ['2027-09-16', 'FOMC'], ['2027-11-18', 'FOMC'],
   ['2026-12-10', '美 CPI'], ['2027-01-13', '美 CPI'], ['2027-02-11', '美 CPI'], ['2027-03-10', '美 CPI'], ['2027-04-13', '美 CPI'], ['2027-05-12', '美 CPI'], ['2027-06-10', '美 CPI'], ['2027-07-14', '美 CPI'], ['2027-08-11', '美 CPI'], ['2027-09-14', '美 CPI'], ['2027-10-14', '美 CPI'], ['2027-11-10', '美 CPI'], ['2027-12-10', '美 CPI'],
