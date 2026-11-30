@@ -192,7 +192,7 @@ function vHome() {
   const lab = k => GRP[k] || (st === 'closed' ? '관찰 목록' : '매수 후보');
   h += `<section style="padding:18px 20px 8px"><div class="chips" style="margin-bottom:4px">${groups.map(k => `<button class="chip ${k === vHome.tab ? 'on' : ''}" data-ht="${k}">${lab(k)} ${W.filter(w => w.group === k).length}</button>`).join('')}</div>`;
   const rows = W.filter(w => w.group === vHome.tab).sort((a, b) => (b.rs || 0) - (a.rs || 0));
-  h += rows.length ? rows.map(w => `<div class="row" data-code="${esc(w.code)}"><div class="rs"><i>RS</i><b>${w.rs == null ? '-' : Math.round(w.rs)}</b></div>
+  h += rows.length ? rows.map(w => `<div class="row" data-code="${esc(w.code)}">${rsBox(w.rs)}
     <div class="nm"><b>${esc(w.name)}</b><div class="meta"><span>${esc([w.sector, w.d20 == null ? '' : '20일선 ' + pct(w.d20, 0)].filter(Boolean).join(' · '))}</span>${(w.tags || []).slice(0, 2).map(t => `<em>${esc(t)}</em>`).join('')}</div></div>
     <div class="pf"><b>${w.close == null ? '' : fmt(w.close)}</b></div></div>`).join('') : '<p class="empty">오늘 목록 없음</p>';
   h += '</section>';
@@ -208,6 +208,9 @@ function vHome() {
 }
 
 // 종목
+// 11-30 RS 점수 색 (90↑ 빨강 · 80↑ 주황 · 70↑ 노랑 · 50↑ 파랑 · 그 아래 회색)
+function rsTier(v) { return v == null ? ['var(--chip)', 'var(--ink3)'] : v >= 90 ? ['rgba(240,68,82,.15)', '#e0283a'] : v >= 80 ? ['rgba(255,140,0,.16)', '#d26a00'] : v >= 70 ? ['rgba(242,194,0,.2)', '#9a7b00'] : v >= 50 ? ['rgba(49,130,246,.13)', '#2f6bff'] : ['var(--chip)', 'var(--ink3)']; }
+function rsBox(v, inl) { const [bg, fg] = rsTier(v); return `<${inl ? 'span' : 'div'} class="rs" style="background:${bg}${inl ? ';display:inline-flex' : ''}"><i style="color:${fg}">RS</i><b style="color:${fg}">${v == null ? '-' : Math.round(v)}</b></${inl ? 'span' : 'div'}>`; }
 const SV = {mode: LS.get('smode', 'date'), date: null, grp: 'all', open: LS.get('sopen', {})};
 function stars() { return LS.get('stars', []); }
 // 종목 검색: 입력칸은 다시 그리지 않고(한글 조합 유지) 아래 목록만 바꿈
@@ -240,6 +243,20 @@ function bindSearch(root) {
 }
 
 const SEARCH_IC = '<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/></svg>';
+function drillHead(title, sub, rs) {
+  return `<div style="display:flex;align-items:center;gap:8px;padding:12px 12px 4px"><button class="ib" data-dback aria-label="뒤로"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M15 5l-7 7 7 7"/></svg></button>
+    <b style="font-size:19px;flex:1">${esc(title)}</b>${rs != null ? rsBox(rs, 1) : ''}${sub ? `<span style="font-weight:700;color:var(--ink2)">${esc(sub)}</span>` : ''}</div>`;
+}
+function drillBack() { SV.cat = SV.rk = null; vStocks(); }
+function secCard(name, its, kind, rank, rs, short) {      // 11-30 섹터 카드: 왼쪽 색 띠 = 가장 높은 RS 단계
+  const top = its.slice().sort((a, b) => (b.rs || 0) - (a.rs || 0)), best = rs != null ? rs : (top[0] && top[0].rs), [bg, fg] = rsTier(best);
+  const names = top.slice(0, 3).map(x => esc(x.name)).join(' · ');
+  return `<div data-${kind}="${esc(name)}" style="display:flex;align-items:center;gap:12px;padding:14px 14px;margin:8px 0;border-radius:16px;background:var(--card);border:1px solid var(--line);border-left:5px solid ${fg};cursor:pointer">
+    ${rank ? `<b style="width:22px;font-size:17px;color:${fg}">${rank}</b>` : ''}
+    <div style="flex:1;min-width:0"><b style="font-size:16.5px">${esc(short || name)}</b><div style="font-size:13px;color:var(--ink2);margin-top:3px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${names || '-'}</div></div>
+    <div style="text-align:right;flex:none">${rsBox(best, 1)}<div style="font-size:12px;font-weight:700;color:var(--ink3);margin-top:2px">${its.length}종목</div></div>
+    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="color:var(--ink3);flex:none"><path d="M9 6l6 6-6 6"/></svg></div>`;
+}
 function vStocks() {
   let h = hdr('종목', `<button class="ib" data-srch aria-label="종목 검색">${SEARCH_IC}</button>`);
   if (listErr) return page(h + `<div class="warn">${listErr.message === '아직 자료가 없습니다' ? '종목 자료가 아직 없습니다. 다음 마감(16:00) 뒤 생깁니다.' : errMsg(listErr)}</div>`);
@@ -249,7 +266,7 @@ function vStocks() {
   h += `<div class="seg">${[['date', '날짜별'], ['sector', '섹터별'], ['rank', '주도 섹터'], ['star', '★ 내 관심']].map(([k, t]) => `<button data-mode="${k}" class="${SV.mode === k ? 'on' : ''}">${t}</button>`).join('')}</div>`;
   const ST = stars(); let rows = [], label = '';
   const latest = {}; days.slice().reverse().forEach(d => d.items.forEach(it => { latest[it.code] = Object.assign({}, it, {date: d.date}); }));
-  const row = it => `<div class="row" data-code="${esc(it.code)}"><div class="rs"><i>RS</i><b>${it.rs == null ? '-' : Math.round(it.rs)}</b></div>
+  const row = it => `<div class="row" data-code="${esc(it.code)}">${rsBox(it.rs)}
     <div class="nm"><b>${esc(it.name)}${ST.includes(it.code) ? `<span class="star">${STAR(true)}</span>` : ''}</b><div class="meta"><span>${esc(SV.mode === 'date' ? it.sector : (it.date || '').slice(5) + ' 등록 · ' + (it.sector || ''))}</span>${(it.tags || []).slice(0, 1).map(t => `<em>${esc(t)}</em>`).join('')}</div></div>
     <div class="pf">${(SV.mode === 'date' ? SV.date : it.date) === (days[0] && days[0].date) ? '<span>최근 등록</span>' : it.perf == null ? '' : `<b style="color:${it.perf >= 0 ? 'var(--up)' : 'var(--down)'}">${pct(it.perf)}</b><span>코스피 대비 ${it.perf_k == null ? '-' : pct(it.perf_k) + 'p'}</span>`}</div></div>`;
   if (false) {
@@ -271,35 +288,40 @@ function vStocks() {
   } else if (SV.mode === 'sector') {
     const all = Object.values(latest), cats = (LISTS.cats || []).map(c => c.name);
     const byCat = {}; all.forEach(it => (byCat[it.cat_name || '기타'] = byCat[it.cat_name || '기타'] || []).push(it));
-    cats.concat(Object.keys(byCat).filter(c => !cats.includes(c))).forEach(c => {
-      const its = byCat[c]; if (!its) return;
-      const op = SV.open[c] !== false;
-      h += `<section style="padding:14px 20px ${op ? 8 : 14}px"><div class="grp" data-cat="${esc(c)}"><b>${esc(c)} <span>${its.length}</span></b><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="color:var(--ink3)"><path d="${op ? 'M6 15l6-6 6 6' : 'M6 9l6 6 6-6'}"/></svg></div>`;
-      if (op) {
-        const bySec = {}; its.forEach(it => (bySec[it.sector || '기타'] = bySec[it.sector || '기타'] || []).push(it));
-        Object.entries(bySec).sort((a, b) => Math.max(...b[1].map(x => x.rs || 0)) - Math.max(...a[1].map(x => x.rs || 0))).forEach(([sname, list]) => {
-          list.sort((a, b) => (b.rs || 0) - (a.rs || 0)); h += `<div class="sub">${esc(sname)}</div>` + list.map(row).join(''); rows.push(...list);
-        });
-      }
+    const names = cats.concat(Object.keys(byCat).filter(c => !cats.includes(c))).filter(c => byCat[c]);
+    if (SV.cat && !byCat[SV.cat]) SV.cat = null;
+    if (SV.cat) {                                   // 11-30 섹터 → 종목 (뒤로 = 섹터 목록)
+      const its = byCat[SV.cat];
+      h += drillHead(SV.cat, its.length + '종목');
+      const bySec = {}; its.forEach(it => (bySec[it.sector || '기타'] = bySec[it.sector || '기타'] || []).push(it));
+      h += '<section style="padding:6px 20px 8px">';
+      Object.entries(bySec).sort((a, b) => Math.max(...b[1].map(x => x.rs || 0)) - Math.max(...a[1].map(x => x.rs || 0))).forEach(([sname, list]) => {
+        list.sort((a, b) => (b.rs || 0) - (a.rs || 0)); h += `<div class="sub">${esc(sname)}</div>` + list.map(row).join(''); rows.push(...list);
+      });
       h += '</section>';
-    });
-    label = '섹터별';
+      label = SV.cat;
+    } else {
+      h += '<section style="padding:10px 16px 8px">' + names.map(c => secCard(c, byCat[c], 'cat')).join('') + '</section>';
+      label = '섹터별';
+    }
   } else if (SV.mode === 'rank') {
     if (!TD.mkt && !TE.mkt) return tabData('mkt', vStocks);
     const R = TD.mkt && TD.mkt.rank;
     if (!R || !R.rows || !R.rows.length) h += '<section><p class="empty">주도 섹터 순위는 다음 마감 브리핑(16:00) 뒤에 생깁니다.</p></section>';
-    else {
-      h += `<section style="padding:14px 20px 8px"><div class="hd" style="padding:0 0 4px"><b style="font-size:15px">주도 섹터 순위</b><span class="small">${esc(R.date || '')}</span></div>`;
-      R.rows.forEach((r, i) => {
-        const op = SV.rk === r.name, ms = (r.members || []).slice().sort((a, b) => (b.rs || 0) - (a.rs || 0));
-        h += `<div class="grp" data-rk="${esc(r.name)}" style="padding:10px 0;border-top:${i ? '1px solid var(--line)' : '0'}"><b style="display:flex;align-items:center;gap:10px"><span style="width:22px;color:var(--ink3)">${i + 1}</span><span class="rs" style="display:inline-flex;flex-direction:column;align-items:center"><i>RS</i><b>${r.rs == null ? '-' : Math.round(r.rs)}</b></span>${esc(r.short || r.name)}</b><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="color:var(--ink3)"><path d="${op ? 'M6 15l6-6 6 6' : 'M6 9l6 6 6-6'}"/></svg></div>`;
-        if (op) { if (!ms.length) h += '<p class="empty">구성종목 자료 없음</p>';
-          ms.forEach(m => { const k = latest[m.code] || (API ? {code: m.code, name: m.name} : null); if (k) rows.push(k);
-            h += `<div class="row" ${k ? `data-code="${esc(m.code)}"` : 'style="cursor:default"'}><div class="rs"><i>RS</i><b>${m.rs == null ? '-' : Math.round(m.rs)}</b></div><div class="nm"><b>${esc(m.name)}${k ? ' ›' : ''}</b></div></div>`; }); }
-      });
+    else if (SV.rk && R.rows.some(r => r.name === SV.rk)) {     // 11-30 섹터 → 구성종목
+      const r = R.rows.find(x => x.name === SV.rk), i = R.rows.indexOf(r), ms = (r.members || []).slice().sort((a, b) => (b.rs || 0) - (a.rs || 0));
+      h += drillHead(`${i + 1}위 ${r.short || r.name}`, '', r.rs);
+      h += '<section style="padding:6px 20px 8px">' + (ms.length ? '' : '<p class="empty">구성종목 자료 없음</p>');
+      ms.forEach(m => { const k = latest[m.code] || (API ? {code: m.code, name: m.name} : null); if (k) rows.push(k);
+        h += `<div class="row" ${k ? `data-code="${esc(m.code)}"` : 'style="cursor:default"'}>${rsBox(m.rs)}<div class="nm"><b>${esc(m.name)}</b></div>${k ? '<span style="color:var(--ink3);font-size:18px">›</span>' : ''}</div>`; });
       h += '</section>';
+      label = r.short || r.name;
+    } else {
+      SV.rk = null;
+      h += `<section style="padding:10px 16px 8px"><div class="hd" style="padding:0 4px 6px"><b style="font-size:15px">주도 섹터 순위</b><span class="small">${esc(R.date || '')}</span></div>`
+        + R.rows.map((r, i) => secCard(r.name, (r.members || []), 'rk', i + 1, r.rs, r.short)).join('') + '</section>';
+      label = '주도 섹터';
     }
-    label = '주도 섹터';
   } else {
     rows = ST.map(c => latest[c]).filter(Boolean);
     label = '내 관심';
@@ -308,13 +330,16 @@ function vStocks() {
   if (LISTS.fails && LISTS.fails.length) h += `<p class="small" style="padding:4px 20px">자료 못 받은 종목 ${LISTS.fails.length}개</p>`;
   page(h);
   const P = document.getElementById('page');
-  P.querySelectorAll('[data-mode]').forEach(b => b.onclick = () => { SV.mode = b.dataset.mode; SV.q = null; LS.set('smode', SV.mode); vStocks(); });
+  P.querySelectorAll('[data-mode]').forEach(b => b.onclick = () => { SV.mode = b.dataset.mode; SV.q = null; SV.cat = SV.rk = null; LS.set('smode', SV.mode); vStocks(); });
   P.querySelector('[data-srch]').onclick = () => { SV.q = SV.q == null ? '' : null; vStocks(); const i = P.querySelector('.sbi'); if (i) i.focus(); };
   bindSearch(P);
   P.querySelectorAll('[data-date]').forEach(b => b.onclick = () => { SV.date = b.dataset.date; vStocks(); });
   P.querySelectorAll('[data-grp]').forEach(b => b.onclick = () => { SV.grp = b.dataset.grp; vStocks(); });
-  P.querySelectorAll('[data-rk]').forEach(b => b.onclick = () => { SV.rk = SV.rk === b.dataset.rk ? null : b.dataset.rk; vStocks(); });
-  P.querySelectorAll('[data-cat]').forEach(b => b.onclick = () => { const c = b.dataset.cat; SV.open[c] = SV.open[c] === false; LS.set('sopen', SV.open); vStocks(); });
+  P.querySelectorAll('[data-rk]').forEach(b => b.onclick = () => { SV.rk = b.dataset.rk; vStocks(); window.scrollTo(0, 0); });
+  P.querySelectorAll('[data-cat]').forEach(b => b.onclick = () => { SV.cat = b.dataset.cat; vStocks(); window.scrollTo(0, 0); });
+  P.querySelectorAll('[data-dback]').forEach(b => b.onclick = drillBack);
+  const drill = (SV.mode === 'sector' && SV.cat) || (SV.mode === 'rank' && SV.rk);
+  if (tg && tg.BackButton && document.getElementById('detail').style.display !== 'block') drill ? tg.BackButton.show() : tg.BackButton.hide();
   const list = rows.map(x => ({code: x.code, name: x.name}));
   P.querySelectorAll('.row[data-code]').forEach(r => r.onclick = () => openDetail(list, list.findIndex(x => x.code === r.dataset.code), label));
 }
@@ -549,7 +574,10 @@ function closeDetail(quiet) { document.getElementById('detail').style.display = 
 let SHC = null;
 function closeSheet() { if (SHC) { try { SHC.remove(); } catch (e) {} MINI = MINI.filter(x => x !== SHC); SHC = null; } document.querySelectorAll('.sheet,.dim').forEach(x => x.remove()); }
 function sheet(h) { closeSheet(); const d = document.createElement('div'); d.className = 'dim'; d.onclick = closeSheet; const s = document.createElement('div'); s.className = 'sheet'; s.innerHTML = h; document.body.append(d, s); }
-if (tg && tg.BackButton) tg.BackButton.onClick(closeDetail);
+if (tg && tg.BackButton) tg.BackButton.onClick(() => {     // 11-30 상세 → 닫기, 섹터 안 → 섹터 목록
+  if (document.getElementById('detail').style.display === 'block') closeDetail();
+  else if (cur === 'stocks' && (SV.cat || SV.rk)) drillBack();
+});
 async function openDetail(list, i, label) {
   D.kind = 'stock'; D.list = list; D.i = Math.max(0, i); D.label = label;
   const el = document.getElementById('detail'); el.style.display = 'block'; document.body.style.overflow = 'hidden';
@@ -1167,13 +1195,38 @@ function viewGhost() {          // 앞으로의 모양 = 점선·반투명 (일�
     pts = good ? [[0, p], [8, Math.max(p * 1.06, m * 1.08)], [13, Math.max(p * 1.02, m * 1.05)], [24, Math.max(p * 1.12, m * 1.15)]]
                : [[0, p], [8, Math.min(p * 0.97, m * 1.01)], [14, m * 0.97], [24, m * 0.9]];
   }
-  const data = [{time: v.last, value: p}];
-  for (let k = 1; k < pts.length; k++) {      // 꼭짓점 사이를 직선으로 채움
-    const [a, va] = pts[k - 1], [z, vz] = pts[k];
-    for (let t = a + 1; t <= z; t++) data.push({time: T[t - 1], value: va + (vz - va) * (t - a) / (z - a)});
+  // 꼭짓점 사이를 이은 길 + 이 종목 평소 하루 변동폭만큼 오르내림 → 앞으로의 캔들 (차트와 같은 색, 반투명)
+  const base = [p];
+  for (let k = 1; k < pts.length; k++) { const [a, va] = pts[k - 1], [z, vz] = pts[k]; for (let t = a + 1; t <= z; t++) base.push(va + (vz - va) * (t - a) / (z - a)); }
+  const hb = D.s.bars.slice(-21), vol = Math.min(0.05, Math.max(0.008, hb.slice(1).reduce((a, x, k) => a + Math.abs(x[4] / hb[k][4] - 1), 0) / Math.max(1, hb.length - 1)));
+  let seed = 0; for (const ch of (D.s.code + VIEW + VSHOW)) seed = (seed * 31 + ch.charCodeAt(0)) % 2147483647;
+  const rnd = () => { seed = (seed * 48271) % 2147483647; return seed / 2147483647 - 0.5; };
+  const keys = new Set(pts.map(x => x[0])), gc = [];
+  let noise = 0, prev = p;
+  for (let t = 1; t < base.length; t++) {
+    noise = keys.has(t) ? 0 : noise * 0.5 + rnd() * vol * 1.6;          // 꼭짓점에서는 길 위로 돌아옴
+    const c = base[t] * (1 + noise), o = prev * (1 + rnd() * vol * 0.4);
+    const hi = Math.max(o, c) * (1 + Math.abs(rnd()) * vol * 0.9), lo = Math.min(o, c) * (1 - Math.abs(rnd()) * vol * 0.9);
+    gc.push({time: T[t - 1], open: o, high: hi, low: lo, close: c}); prev = c;
   }
-  const s = D.c1.addLineSeries({color: col, lineWidth: 2, lineStyle: 2, lastValueVisible: false, priceLineVisible: false, crosshairMarkerVisible: false});
-  s.setData(data); VSER.push({s});
+  const UP = css('--up'), DN = css('--down');
+  const cs = D.c1.addCandlestickSeries({upColor: UP + '55', downColor: DN + '55', borderVisible: true, borderUpColor: UP + 'aa', borderDownColor: DN + 'aa',
+    wickUpColor: UP + 'aa', wickDownColor: DN + 'aa', lastValueVisible: false, priceLineVisible: false});
+  cs.setData(gc); VSER.push({s: cs});
+  const hist = D.s.bars.map(x => x[4]), all = hist.concat(gc.map(x => x.close)), n0 = hist.length;
+  MA.forEach(([n, c], mi) => {                     // 설정한 이평선 그대로 (켜 둔 것만), 앞으로 구간은 점선
+    if (!SHOW.ma[mi]) return;
+    const d = [];
+    for (let t = n0 - 1; t < all.length; t++) { const m = maAt(all, n, t); if (m) d.push({time: t < n0 ? D.s.bars[t][0] : T[t - n0], value: m}); }
+    if (d.length < 2) return;
+    const ls = D.c1.addLineSeries({color: c + '99', lineWidth: 1, lineStyle: 2, lastValueVisible: false, priceLineVisible: false, crosshairMarkerVisible: false});
+    ls.setData(d); VSER.push({s: ls});
+  });
+  const at = k => gc[Math.max(0, Math.min(gc.length - 1, k - 1))];
+  const mk = VIEW === 'mm'
+    ? (good ? [[pts[1][0], 'belowBar', 'arrowUp', '눌림'], [pts[3][0], 'aboveBar', 'arrowDown', '피벗 돌파']] : [[pts[2][0], 'aboveBar', 'arrowDown', '50일선 이탈']])
+    : (good ? [[pts[1][0], 'aboveBar', 'arrowDown', '오름'], [pts[2][0], 'belowBar', 'arrowUp', '30주선 위 눌림']] : [[pts[2][0], 'aboveBar', 'arrowDown', '30주선 이탈']]);
+  try { cs.setMarkers(mk.map(([k, pos, shape, text]) => ({time: at(k).time, position: pos, color: col, shape, text: (good ? '좋음: ' : '피함: ') + text}))); } catch (e) {}
   const lv = VIEW === 'mm' ? [[v.piv, '피벗'], [v.m50, '50일선']] : [[v.m150, '30주선']];
   lv.forEach(([price, title]) => { if (price) VSER.push({p: D.S.candle.createPriceLine({price, color: col, lineWidth: 1, lineStyle: 1, axisLabelVisible: true, title})}); });
   try { D.c1.timeScale().scrollToPosition(26, false); } catch (e) {}
