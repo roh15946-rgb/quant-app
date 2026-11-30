@@ -223,8 +223,9 @@ function rsTier(v) {     // 제미나이 명세 A(라이트)·B(다크): [배경
   return dk ? [T[2], T[3]] : [T[0], T[1]];
 }
 function rsBox(v, inl) { const [bg, fg] = rsTier(v); return `<${inl ? 'span' : 'div'} class="rs" style="background:${bg}${inl ? ';display:inline-flex' : ''}"><i style="color:${fg}">RS</i><b style="color:${fg}">${v == null ? '-' : Math.round(v)}</b></${inl ? 'span' : 'div'}>`; }
-const SV = {rkp: 'w', mode: LS.get('smode', 'date'), date: null, grp: 'all', open: LS.get('sopen', {})};
+const SV = {flt: LS.get('sflt', []), rkp: 'w', mode: LS.get('smode', 'date'), date: null, grp: 'all', open: LS.get('sopen', {})};
 function stars() { return LS.get('stars', []); }
+function starSync() { if (API && !DEMO) apiGet('/api/stars?set=' + stars().join(',')).catch(() => {}); }   // 11-30 관심 종목 가격 알림용
 // 종목 검색: 입력칸은 다시 그리지 않고(한글 조합 유지) 아래 목록만 바꿈
 let MASTER = null;
 function latestMap() { const m = {}; ((LISTS && LISTS.days) || []).slice().reverse().forEach(d => d.items.forEach(it => { m[it.code] = Object.assign({}, it, {date: d.date}); })); return m; }
@@ -269,6 +270,10 @@ function secCard(name, its, kind, rank, rs, short, chg) {      // 11-30 섹터 �
     <div style="text-align:right;flex:none">${rsBox(best, 1)}<div style="font-size:12px;font-weight:700;color:var(--ink3);margin-top:2px">${chg ? chg + ' · ' : ''}${its.length}종목</div></div>
     <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="color:var(--ink3);flex:none"><path d="M9 6l6 6-6 6"/></svg></div>`;
 }
+const FLT = [['mm', '미너비니 7↑', x => (x.mm || 0) >= 7], ['rs', 'RS 90↑', x => (x.rs || 0) >= 90], ['d20', '20일선 위', x => x.d20 != null && x.d20 >= 0],
+  ['vac', '수급 빈집', x => x.vac === true || x.group === 'vacant' || (x.tags || []).some(t => String(t).includes('빈집'))]];
+function fltPass(x) { return SV.flt.every(k => { const f = FLT.find(z => z[0] === k); return !f || f[2](x); }); }
+function fltBar() { return `<div class="chips" style="padding:8px 16px 0">${FLT.map(([k, t]) => `<button class="chip ${SV.flt.includes(k) ? 'on' : ''}" data-flt="${k}">${t}</button>`).join('')}</div>`; }
 function vStocks() {
   let h = hdr('종목', `<button class="ib" data-srch aria-label="종목 검색">${SEARCH_IC}</button>`);
   if (listErr) return page(h + `<div class="warn">${listErr.message === '아직 자료가 없습니다' ? '종목 자료가 아직 없습니다. 다음 마감(16:00) 뒤 생깁니다.' : errMsg(listErr)}</div>`);
@@ -292,7 +297,8 @@ function vStocks() {
     const grps = ['list', 'vacant', 'base'].filter(k => day.items.some(x => x.group === k));
     const gl = k => k === 'all' ? '전체' : (GRP[k] || '관찰·후보');
     if (SV.grp !== 'all' && !grps.includes(SV.grp)) SV.grp = 'all';
-    rows = day.items.filter(x => SV.grp === 'all' || x.group === SV.grp).sort((a, b) => (b.rs || 0) - (a.rs || 0));
+    rows = day.items.filter(x => (SV.grp === 'all' || x.group === SV.grp) && fltPass(x)).sort((a, b) => (b.rs || 0) - (a.rs || 0));
+    h += fltBar();
     label = SV.date.slice(5) + ' ' + gl(SV.grp);
     h += `<section style="padding:16px 20px 8px"><div class="hd" style="padding:0 0 6px"><b style="font-size:15px">${SV.date.slice(5)} 등록 ${day.items.length}종목</b><span class="small">등록 후 수익률</span></div>
       <div class="chips" style="margin-bottom:4px">${['all', ...grps].map(k => `<button class="chip ${SV.grp === k ? 'on' : ''}" data-grp="${k}">${gl(k)} ${k === 'all' ? day.items.length : day.items.filter(x => x.group === k).length}</button>`).join('')}</div>
@@ -303,8 +309,8 @@ function vStocks() {
     const names = cats.concat(Object.keys(byCat).filter(c => !cats.includes(c))).filter(c => byCat[c]);
     if (SV.cat && !byCat[SV.cat]) SV.cat = null;
     if (SV.cat) {                                   // 11-30 섹터 → 종목 (뒤로 = 섹터 목록)
-      const its = byCat[SV.cat];
-      h += drillHead(SV.cat, its.length + '종목');
+      const its = byCat[SV.cat].filter(fltPass);
+      h += drillHead(SV.cat, its.length + '종목') + fltBar();
       const bySec = {}; its.forEach(it => (bySec[it.sector || '기타'] = bySec[it.sector || '기타'] || []).push(it));
       h += '<section style="padding:6px 20px 8px">';
       Object.entries(bySec).sort((a, b) => Math.max(...b[1].map(x => x.rs || 0)) - Math.max(...a[1].map(x => x.rs || 0))).forEach(([sname, list]) => {
@@ -352,6 +358,7 @@ function vStocks() {
   P.querySelectorAll('[data-rk]').forEach(b => b.onclick = () => { SV.rk = b.dataset.rk; vStocks(); window.scrollTo(0, 0); });
   P.querySelectorAll('[data-cat]').forEach(b => b.onclick = () => { SV.cat = b.dataset.cat; vStocks(); window.scrollTo(0, 0); });
   P.querySelectorAll('[data-dback]').forEach(b => b.onclick = drillBack);
+  P.querySelectorAll('[data-flt]').forEach(b => b.onclick = () => { const k = b.dataset.flt; SV.flt = SV.flt.includes(k) ? SV.flt.filter(x => x !== k) : SV.flt.concat(k); LS.set('sflt', SV.flt); vStocks(); });
   P.querySelectorAll('[data-rkp]').forEach(b => b.onclick = () => { SV.rkp = b.dataset.rkp; vStocks(); });
   const drill = (SV.mode === 'sector' && SV.cat) || (SV.mode === 'rank' && SV.rk);
   if (tg && tg.BackButton && document.getElementById('detail').style.display !== 'block') drill ? tg.BackButton.show() : tg.BackButton.hide();
@@ -640,7 +647,7 @@ function dHead(name, code) {
 function bindHead() {
   const el = document.getElementById('detail');
   el.querySelector('[data-back]').onclick = closeDetail;
-  el.querySelector('[data-star]').onclick = () => { const c = D.list[D.i].code, s = stars(); LS.set('stars', s.includes(c) ? s.filter(x => x !== c) : s.concat(c)); el.querySelector('[data-star]').innerHTML = STAR(!s.includes(c)); };
+  el.querySelector('[data-star]').onclick = () => { const c = D.list[D.i].code, s = stars(); LS.set('stars', s.includes(c) ? s.filter(x => x !== c) : s.concat(c)); el.querySelector('[data-star]').innerHTML = STAR(!s.includes(c)); starSync(); };
   el.querySelector('[data-dk]').onclick = () => { setDark(!document.documentElement.classList.contains('dark')); if (D.s) renderDetail(); };
 }
 function go(d) { if (D.list.length < 2) return; D.i = (D.i + d + D.list.length) % D.list.length; killCharts(); loadStock(); }
@@ -1371,6 +1378,7 @@ if (GO && GO[1] === 't' && TABS[GO[2]]) cur = GO[2];
 show();
 let API = null;
 load('api.json').then(j => { API = j && j.url; if (API && D.s && D.s.code && document.getElementById('anbox')) { anDraw(D.s.code); buyBtn(); } }).catch(() => {});
+setTimeout(() => apiReady().then(ok => { if (ok) starSync(); }), 1500);
 function apiReady() { return API ? Promise.resolve(true) : load('api.json').then(j => { API = j && j.url; return !!API; }).catch(() => false); }
 async function apiGet(p) { if (!API || !KEY) throw new Error('NOAPI'); const r = await fetch(API + p, {headers: {'X-Key': KEY}, cache: 'no-store'}); const j = await r.json().catch(() => ({})); if (!r.ok) throw new Error(j.err || ('PC 응답 ' + r.status)); return j; }
 if (GO && GO[1] === 's') { const c = GO[2]; const go = () => { const x = MASTER ? Object.entries(MASTER).find(e => e[1] === c) : null; openDetail([{code: c, name: (x && x[0]) || c}], 0, '알림'); }; setTimeout(() => apiReady().then(go), 800); }
