@@ -402,7 +402,8 @@ function vMarket() {
   if (!TD.mkt && !TE.mkt) return tabData('mkt', vMarket);
   if (TE.mkt) return tabErr('mkt', '시장');
   const CHS = {};
-  const M = TD.mkt, GR = M.gate || [], G = GR.map(r => [r[0], gst(r)]).filter(r => r[1]), todo = [];
+  const M = TD.mkt, GR = M.gate || [], G = GR.map(r => [r[0], gst(r)]).filter(r => r[1]), todo = [], PSY = [];
+  const prk = a => { const w = a.filter(v => v != null).slice(-60), t = w[w.length - 1]; return w.length ? Math.round(w.filter(v => v <= t).length / w.length * 100) : 50; };   // 12-01 60일 중 위치
   let h = hdr('시장', `<span class="small">${esc(M.ts)}</span>`);
   if (G.length) {
     const last = G[G.length - 1][1], L = GR[GR.length - 1]; let run = 0; for (let i = G.length - 1; i >= 0 && G[i][1] === last; i--) run++;
@@ -414,17 +415,23 @@ function vMarket() {
   h += macroBar();
   if (M.fg && M.fg.length) {
     const f = M.fg[M.fg.length - 1][1], lab = f <= 25 ? '극단적 공포' : f <= 45 ? '공포' : f <= 55 ? '중립' : f <= 75 ? '탐욕' : '극단적 탐욕';
-    h += card('공포·탐욕', M.fg[M.fg.length - 1][0].slice(5), `<div style="margin-top:8px"><b style="font-size:26px">${Math.round(f)}</b> <span style="font-weight:700;color:${f <= 30 ? 'var(--down)' : f >= 70 ? 'var(--up)' : 'var(--ink2)'}">${lab}</span></div>` + spark(M.fg.slice(-120).map(x => x[1]), {lo: 0, hi: 100, ref: [[30, 'var(--down)'], [70, 'var(--up)']]}), 'fg');
-    CHS.fg = ['공포·탐욕', [{d: M.fg, c: css('--down')}], {refs: [[30, css('--down')], [70, css('--up')]], show: 120, fmt: p => Math.round(p)}];
+    PSY.push(['fg', '공포·탐욕', `${Math.round(f)} <span style="font-size:12px;color:${f <= 30 ? 'var(--down)' : f >= 70 ? 'var(--up)' : 'var(--ink2)'}">${lab}</span>`, 100 - prk(M.fg.map(x => x[1]))]);
+    CHS.fg = ['공포·탐욕', [{d: M.fg, c: css('--down'), n: '공포·탐욕'}], {refs: [[30, css('--down')], [70, css('--up')]], show: 120, fmt: p => Math.round(p)}];
   }
   if (M.updown) {
     const rows = [['K200', '코스피200', '#f04452'], ['KQ150', '코스닥150', '#3182f6']].filter(([k]) => M.updown[k] && M.updown[k].length);
     if (rows.length) {
-      h += card('상승 종목 거래량 비율', '', `<div style="display:flex;gap:8px;margin-top:10px">${rows.map(([k, n, c]) => { const a = M.updown[k], t = a[a.length - 1][1];
-        return `<div class="tile"><div class="small"><span style="color:${c}">●</span> ${n}</div><b style="color:${t >= 50 ? 'var(--up)' : 'var(--down)'}">${t}%</b></div>`; }).join('')}</div>` + spark(M.updown[rows[0][0]].map(x => x[1]), {lo: 0, hi: 100, h: 40, ref: [[50, 'var(--ink3)']], c: rows[0][2]}), 'ud');
-      CHS.ud = ['상승 종목 거래량 비율', rows.map(([k, n, c]) => ({d: M.updown[k], c, w: 1.5})), {refs: [[50, css('--ink3')]], fmt: p => Math.round(p) + '%'}];
+      { const a = M.updown[rows[0][0]], t = a[a.length - 1][1];
+        PSY.push(['ud', '상승 거래량 비율', `<span style="color:${t >= 50 ? 'var(--up)' : 'var(--down)'}">${t}%</span>`, 100 - prk(a.map(x => x[1]))]); }
+      CHS.ud = ['상승 종목 거래량 비율', rows.map(([k, n, c]) => ({d: M.updown[k], c, w: 1.5, n})), {refs: [[50, css('--ink3')]], fmt: p => Math.round(p) + '%'}];
     }
   }
+  if (M.flow && M.flow.KOSPI && M.flow.KOSPI.length > 30) {     // 12-01 외국인 20일 누적 (코스피, 억)
+    const a = M.flow.KOSPI, r20 = a.map((x, i) => i < 19 ? null : [x[0], a.slice(i - 19, i + 1).reduce((s, y) => s + (y[2] || 0), 0)]).filter(Boolean);
+    PSY.push(['fr20', '외국인 20일', `${sgn(r20[r20.length - 1][1])}억`, 100 - prk(r20.map(x => x[1]))]);
+    CHS.fr20 = ['외국인 순매수 20일 누적 · 코스피', [{d: r20, c: FOR, n: '외국인(억)'}], {refs: [[0, css('--ink3')]], fmt: p => Math.round(p).toLocaleString('ko-KR')}];
+  }
+  h += '%%PSY%%';
   if (M.flow) {
     const S = (a, n) => [1, 2, 3].map(j => a.slice(-n).reduce((s, x) => s + (x[j] || 0), 0));
     const tb = (k, n) => { const a = M.flow[k]; if (!a || !a.length) return '';
@@ -433,15 +440,18 @@ function vMarket() {
   }
   if (CROWD && CROWD.rows && CROWD.rows.length) {         // 12-01 개인 쏠림
     const C = CROWD;
-    h += card('개인 쏠림', C.date.slice(5), `<div style="display:flex;gap:8px;margin-top:10px"><div class="tile"><div class="small">하락 쪽 순베팅</div><b>${sgn(C.bet)}</b></div><div class="tile"><div class="small">60일 순위</div><b style="color:${C.pct >= 90 ? 'var(--down)' : C.pct <= 10 ? 'var(--up)' : 'var(--ink)'}">${C.pct}</b></div></div>
-      <table class="ftab" style="margin-top:8px"><tbody>${C.items.map(r => `<tr><td style="text-align:left">${esc(r[0])} <span class="small">${r[1] > 0 ? '' : '−'}${Math.abs(r[1])}×</span></td><td>${sgn(r[2])}</td></tr>`).join('')}</tbody></table>` + spark(C.rows.slice(-60).map(x => x[1]), {c: 'var(--ink2)', ref: [[0, 'var(--ink3)']]}), 'crowd');
-    CHS.crowd = ['개인 쏠림 (하락 쪽 순베팅)', [{d: C.rows, c: css('--ink2')}], {refs: [[0, css('--ink3')]], fmt: p => Math.round(p) + '억'}];
+    PSY.push(['crowd', '개인 쏠림', `${sgn(C.bet)}억`, C.pct]);
+    CHS.crowd = ['개인 쏠림 · 하락 쪽 순베팅', [{d: C.rows, c: css('--ink2'), n: '순베팅(억)'}], {refs: [[0, css('--ink3')]], fmt: p => Math.round(p).toLocaleString('ko-KR')},
+      `<table class="ftab" style="margin-top:10px"><tbody>${C.items.map(r => `<tr><td style="text-align:left">${esc(r[0])} <span class="small">${r[1] > 0 ? '' : '−'}${Math.abs(r[1])}×</span></td><td>${sgn(r[2])}억</td></tr>`).join('')}</tbody></table>`];
   }
   if (M.credit && M.credit.length > 20) {
     const c = M.credit, l = c[c.length - 1], p = c[c.length - 21];
-    h += card('신용융자 잔고', l[0].slice(5), `<div style="margin-top:8px"><b style="font-size:22px">${l[1].toFixed(1)}조</b> <span style="font-weight:700;color:${l[1] >= p[1] ? 'var(--up)' : 'var(--down)'}">${pct(l[1] / p[1] - 1)}</span> <span class="small">20일</span></div>` + spark(c.map(x => x[1]), {c: 'var(--ink2)'}), 'cr');
-    CHS.cr = ['신용융자 잔고', [{d: c.map(x => [x[0], x[1]]), c: css('--ink2')}], {fmt: p => p.toFixed(1) + '조'}];
+    PSY.push(['cr', '신용융자 잔고', `${l[1].toFixed(1)}조 <span style="font-size:12px;color:${l[1] >= p[1] ? 'var(--up)' : 'var(--down)'}">${pct(l[1] / p[1] - 1)}</span>`, 100 - prk(c.map(x => x[1]))]);
+    CHS.cr = ['신용융자 잔고', [{d: c.map(x => [x[0], x[1]]), c: css('--ink2'), n: '신용(조)'}], {fmt: p => p.toFixed(1) + '조'}];
   }
+  h = h.replace('%%PSY%%', () => !PSY.length ? '' : card('심리', '60일 위치', `<div style="margin-top:6px">${PSY.map(([k, n, v, q]) => `<div data-ch="${k}" style="cursor:pointer;padding:10px 0;border-top:1px solid var(--line2)">
+      <div style="display:flex;justify-content:space-between;align-items:baseline"><span style="font-size:14px;font-weight:600">${n}</span><b style="font-size:15px">${v}</b></div>
+      <div style="position:relative;height:6px;border-radius:3px;margin-top:8px;background:linear-gradient(90deg,var(--up),var(--chip) 35%,var(--chip) 65%,var(--down));opacity:.85"><span style="position:absolute;top:-4px;left:calc(${Math.max(0, Math.min(100, q))}% - 7px);width:14px;height:14px;border-radius:50%;background:var(--card);border:3px solid var(--on)"></span></div></div>`).join('')}</div>`));
   if (PCX()) h += card('오늘 투자자 순매수', FR ? FR.ts : '', '<div id="frbox" style="margin-top:10px"><p class="empty">불러오는 중...</p></div>');
   if (MACRO && MACRO.items) h += card('시장 지표', '', `<div class="mtiles" style="margin-top:10px">${MACRO.items.map(x => `<div class="mtile" data-mk="${esc(x.key)}"><div class="small">${esc(x.name)}</div><b>${x.rate ? x.close.toFixed(2) + '%' : x.close.toLocaleString('ko-KR', {maximumFractionDigits: x.close < 100 ? 2 : 0})}</b></div>`).join('')}</div>`);
   page(h + '<div style="height:16px"></div>');
@@ -449,7 +459,14 @@ function vMarket() {
   if (PCX()) { if (FR) frDraw(); if (!FR || Date.now() - FRT > 60000) frLoad(); }
   document.querySelectorAll('[data-mk]').forEach(b => b.onclick = () => openIndex(b.dataset.mk, 'macro/' + b.dataset.mk + '.json'));
   document.querySelectorAll('[data-ch]').forEach(b => b.onclick = () => { const c = CHS[b.dataset.ch]; if (!c) return;
-    sheet(`<b style="font-size:17px">${c[0]}</b><div id="sh_ch" style="height:320px;margin-top:10px"></div>`); SHC = mini('sh_ch', c[1], Object.assign({}, c[2])); });
+    const K = (GR || []).filter(r => r[1] != null).map(r => [r[0], r[1]]), kOn = LS.get('psy_k', true);
+    const draw = on => { if (SHC) { try { SHC.remove(); } catch (e) {} MINI = MINI.filter(x => x !== SHC); }
+      const ser = c[1].concat(on && K.length ? [{d: K, c: css('--ink3'), w: 1.5, ax: 'left', n: '코스피'}] : []);
+      document.getElementById('sh_lg').innerHTML = ser.filter(x => x.n).map(x => `<span style="display:inline-flex;align-items:center;gap:5px;margin-right:12px;font-size:12.5px;font-weight:600"><i style="width:10px;height:3px;border-radius:2px;background:${x.c}"></i>${esc(x.n)}</span>`).join('');
+      SHC = mini('sh_ch', ser, Object.assign({}, c[2])); };   // 12-01 코스피 겹쳐 보기 (왼쪽 축)
+    sheet(`<div style="display:flex;justify-content:space-between;align-items:center"><b style="font-size:17px">${c[0]}</b>${K.length ? `<button class="chip ${kOn ? 'on' : ''}" id="sh_k">코스피</button>` : ''}</div><div id="sh_lg" style="margin-top:8px"></div><div id="sh_ch" style="height:320px;margin-top:6px"></div>${c[3] || ''}`);
+    draw(kOn);
+    const kb = document.getElementById('sh_k'); if (kb) kb.onclick = () => { const on = !kb.classList.contains('on'); kb.classList.toggle('on', on); LS.set('psy_k', on); draw(on); }; });
 }
 
 function vHold() {
@@ -877,10 +894,11 @@ function mini(id, series, opt = {}) {
   MINI.push(ch);
   series.forEach(s => {
     const o = {color: s.c, lineWidth: s.w || 2, priceLineVisible: false, lastValueVisible: s.last !== false, crosshairMarkerRadius: 3};
+    if (s.ax === 'left') { o.priceScaleId = 'left'; o.priceFormat = {type: 'custom', formatter: p => Math.round(p).toLocaleString('ko-KR')}; ch.applyOptions({leftPriceScale: {visible: true, borderVisible: false}}); }
     const se = ch.addLineSeries(o);
     se.setData(s.d.filter(x => x[1] != null).map(x => ({time: x[0], value: x[1]})));
-    (opt.refs || []).forEach(([v, c]) => se.createPriceLine({price: v, color: c, lineWidth: 1, lineStyle: 2, axisLabelVisible: false}));
-    opt.refs = null;
+    if (s.ax !== 'left') (opt.refs || []).forEach(([v, c]) => se.createPriceLine({price: v, color: c, lineWidth: 1, lineStyle: 2, axisLabelVisible: false}));
+    if (s.ax !== 'left') opt.refs = null;
   });
   const n = Math.max(...series.map(s => s.d.length)); if (opt.show) ch.timeScale().setVisibleLogicalRange({from: n - opt.show, to: n + 1}); else ch.timeScale().fitContent();
   const z = document.createElement('div'); z.className = 'pz'; z.style.bottom = '20px'; el.appendChild(z);
