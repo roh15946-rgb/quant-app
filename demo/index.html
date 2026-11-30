@@ -280,29 +280,29 @@ function vStocks() {
   let h = hdr('종목', `<button class="ib" data-srch aria-label="종목 검색">${SEARCH_IC}</button>`);
   if (listErr) return page(h + `<div class="warn">${listErr.message === '아직 자료가 없습니다' ? '종목 자료가 아직 없습니다. 다음 마감(16:00) 뒤 생깁니다.' : errMsg(listErr)}</div>`);
   if (!LISTS) return page(h + '<p class="empty" style="padding:20px">불러오는 중...</p>');
-  const days = LISTS.days || []; if (!SV.date || !days.some(d => d.date === SV.date)) SV.date = days[0] && days[0].date;
+  const days = LISTS.days || []; if (!SV.date || (SV.date !== 'ALL' && !days.some(d => d.date === SV.date))) SV.date = days[0] && days[0].date;
   if (SV.q != null) h += searchHTML();
   h += `<div class="seg">${[['date', '날짜별'], ['sector', '섹터별'], ['rank', '주도 섹터'], ['star', '★ 내 관심']].map(([k, t]) => `<button data-mode="${k}" class="${SV.mode === k ? 'on' : ''}">${t}</button>`).join('')}</div>`;
   const ST = stars(); let rows = [], label = '';
   const latest = {}; days.slice().reverse().forEach(d => d.items.forEach(it => { latest[it.code] = Object.assign({}, it, {date: d.date}); }));
   const row = it => `<div class="row" data-code="${esc(it.code)}">${rsBox(it.rs)}
-    <div class="nm"><b>${esc(it.name)}${ST.includes(it.code) ? `<span class="star">${STAR(true)}</span>` : ''}</b><div class="meta"><span>${esc(SV.mode === 'date' ? it.sector : (it.date || '').slice(5) + ' 등록 · ' + (it.sector || ''))}</span>${(it.tags || []).slice(0, 1).map(t => `<em>${esc(t)}</em>`).join('')}</div></div>
-    <div class="pf">${(SV.mode === 'date' ? SV.date : it.date) === (days[0] && days[0].date) ? '<span>최근 등록</span>' : it.perf == null ? '' : `<b style="color:${it.perf >= 0 ? 'var(--up)' : 'var(--down)'}">${pct(it.perf)}</b><span>코스피 대비 ${it.perf_k == null ? '-' : pct(it.perf_k) + 'p'}</span>`}</div></div>`;
+    <div class="nm"><b>${esc(it.name)}${ST.includes(it.code) ? `<span class="star">${STAR(true)}</span>` : ''}</b><div class="meta"><span>${esc(SV.mode === 'date' && SV.date !== 'ALL' ? it.sector : (it.date || '').slice(5) + ' 등록 · ' + (it.sector || ''))}</span>${(it.tags || []).slice(0, 1).map(t => `<em>${esc(t)}</em>`).join('')}</div></div>
+    <div class="pf">${(SV.mode === 'date' && SV.date !== 'ALL' ? SV.date : it.date) === (days[0] && days[0].date) ? '<span>최근 등록</span>' : it.perf == null ? '' : `<b style="color:${it.perf >= 0 ? 'var(--up)' : 'var(--down)'}">${pct(it.perf)}</b><span>코스피 대비 ${it.perf_k == null ? '-' : pct(it.perf_k) + 'p'}</span>`}</div></div>`;
   if (false) {
     const q = '';
     rows = Object.values(latest).filter(x => (x.name || '').toLowerCase().includes(q) || x.code.includes(q)).sort((a, b) => (b.rs || 0) - (a.rs || 0));
     label = '검색';
     h += `<section style="padding:16px 20px 8px">${rows.length ? rows.map(row).join('') : '<p class="empty">없습니다. 등록되지 않은 종목은 채팅에 이름을 보내면 매수 전 점검 카드가 옵니다.</p>'}</section>`;
   } else if (SV.mode === 'date') {
-    const day = days.find(d => d.date === SV.date) || {items: []};
-    h += `<div style="padding:8px 16px 2px"><div class="chips">${days.map((d, i) => `<button class="chip ${d.date === SV.date ? 'on' : ''}" data-date="${d.date}">${d.date.slice(5)}${i === 0 ? ' 최근' : ''}</button>`).join('')}</div></div>`;
+    const ALL = SV.date === 'ALL', day = ALL ? {date: 'ALL', items: Object.values(latest)} : (days.find(d => d.date === SV.date) || {items: []});   // 11-30 전체 = 최근 20거래일 등록 종목 모두 (종목마다 마지막 등록)
+    h += `<div style="padding:8px 16px 2px"><div class="chips"><button class="chip ${ALL ? 'on' : ''}" data-date="ALL">전체 ${Object.keys(latest).length}</button>${days.map((d, i) => `<button class="chip ${d.date === SV.date ? 'on' : ''}" data-date="${d.date}">${d.date.slice(5)}${i === 0 ? ' 최근' : ''}</button>`).join('')}</div></div>`;
     const grps = ['list', 'vacant', 'base'].filter(k => day.items.some(x => x.group === k));
     const gl = k => k === 'all' ? '전체' : (GRP[k] || '관찰·후보');
     if (SV.grp !== 'all' && !grps.includes(SV.grp)) SV.grp = 'all';
     rows = day.items.filter(x => (SV.grp === 'all' || x.group === SV.grp) && fltPass(x)).sort((a, b) => (b.rs || 0) - (a.rs || 0));
     h += fltBar();
-    label = SV.date.slice(5) + ' ' + gl(SV.grp);
-    h += `<section style="padding:16px 20px 8px"><div class="hd" style="padding:0 0 6px"><b style="font-size:15px">${SV.date.slice(5)} 등록 ${day.items.length}종목</b><span class="small">등록 후 수익률</span></div>
+    label = (ALL ? '전체' : SV.date.slice(5)) + ' ' + gl(SV.grp);
+    h += `<section style="padding:16px 20px 8px"><div class="hd" style="padding:0 0 6px"><b style="font-size:15px">${ALL ? `최근 ${days.length}거래일 ${day.items.length}종목` : SV.date.slice(5) + ' 등록 ' + day.items.length + '종목'}${SV.flt.length ? ` → ${rows.length}` : ''}</b><span class="small">등록 후 수익률</span></div>
       <div class="chips" style="margin-bottom:4px">${['all', ...grps].map(k => `<button class="chip ${SV.grp === k ? 'on' : ''}" data-grp="${k}">${gl(k)} ${k === 'all' ? day.items.length : day.items.filter(x => x.group === k).length}</button>`).join('')}</div>
       ${rows.length ? rows.map(row).join('') : '<p class="empty">이날 등록 종목 없음</p>'}</section>`;
   } else if (SV.mode === 'sector') {
