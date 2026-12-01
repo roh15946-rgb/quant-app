@@ -492,11 +492,12 @@ function vHold() {
     if (r.index) chk.push(['var(--ink2)', '지수 ETF · 🟡 되면 전량 매도 (지수 규칙)']);
     if (!chk.length) chk.push(['var(--ink3)', '확인할 것 없음']);
     const lo = Math.min(r.stop || r.cur, r.cur, r.ma20 || r.cur) * 0.99, hi = Math.max(r.take || r.cur, r.cur) * 1.01, X = v => v == null ? null : Math.max(0, Math.min(100, (v - lo) / (hi - lo) * 100));
-    const mk = (v, c, t, top) => v == null ? '' : `<span style="position:absolute;left:${X(v)}%;${top ? 'top:-15px' : 'top:12px'};transform:translateX(-50%);font-size:10px;color:${c};white-space:nowrap">${t}</span><span style="position:absolute;left:${X(v)}%;top:0;width:2px;height:10px;background:${c};transform:translateX(-1px)"></span>`;
+    const near = r.avg != null && r.ma20 != null && Math.abs(X(r.avg) - X(r.ma20)) < 14;   // 12-01 아래 글자 겹치면 20일선을 둘째 줄로
+    const mk = (v, c, t, top, row2) => v == null ? '' : `<span style="position:absolute;left:${X(v)}%;${top ? 'top:-15px' : row2 ? 'top:26px' : 'top:12px'};transform:translateX(${X(v) < 15 ? '-2px' : X(v) > 85 ? 'calc(-100% + 2px)' : '-50%'});font-size:10px;color:${c};white-space:nowrap">${t}</span><span style="position:absolute;left:${X(v)}%;top:0;width:2px;height:10px;background:${c};transform:translateX(-1px)"></span>`;
     h += `<section${known[r.code] || API ? ` data-hc="${r.code}" style="cursor:pointer"` : ''}><div style="display:flex;justify-content:space-between;align-items:baseline"><b style="font-size:16px">${esc(r.name)}${known[r.code] || API ? ' ›' : ''} ${earnBadge(r.code)}</b><b style="color:${(r.ret || 0) >= 0 ? 'var(--up)' : 'var(--down)'}">${pct(r.ret)}</b></div>
       <div class="small" style="margin-top:2px">${fmt(r.qty)}주 · 평균 ${fmt(r.avg)} · 현재 ${fmt(r.cur)} · 평가 ${fmt(r.eval)}${r.w != null ? ' · 비중 ' + Math.round(r.w * 100) + '%' : ''}</div>
-      ${r.index ? '' : `<div style="position:relative;height:10px;margin:24px 2px 22px;border-radius:5px;background:linear-gradient(90deg,color-mix(in srgb,var(--down) 25%,transparent),var(--chip) ${X(r.avg)}%,color-mix(in srgb,var(--up) 25%,transparent))">
-        ${mk(r.stop, 'var(--down)', '손절 ' + fmt(r.stop), true)}${mk(r.take, 'var(--up)', '+24% ' + fmt(r.take), true)}${mk(r.avg, 'var(--ink3)', '평균', false)}${mk(r.ma20, '#b07800', '20일선', false)}
+      ${r.index ? '' : `<div style="position:relative;height:10px;margin:24px 2px ${near ? 36 : 22}px;border-radius:5px;background:linear-gradient(90deg,color-mix(in srgb,var(--down) 25%,transparent),var(--chip) ${X(r.avg)}%,color-mix(in srgb,var(--up) 25%,transparent))">
+        ${mk(r.stop, 'var(--down)', '손절 ' + fmt(r.stop), true)}${mk(r.take, 'var(--up)', '+24% ' + fmt(r.take), true)}${mk(r.avg, 'var(--ink3)', '평균', false)}${mk(r.ma20, '#b07800', '20일선', false, near)}
         <span style="position:absolute;left:${X(r.cur)}%;top:-3px;width:16px;height:16px;border-radius:50%;background:var(--ink);border:3px solid var(--card);transform:translateX(-50%)"></span></div>`}
       ${chk.map(([c, t]) => `<div style="font-size:13.5px;margin-top:4px;color:${c};font-weight:600">· ${t}</div>`).join('')}</section>`;
   });
