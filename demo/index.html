@@ -833,9 +833,11 @@ function renderDetail() {
         ${ckc('수급 빈집', k.vacant == null ? (tags.length ? true : null) : k.vacant, k.osc == null ? (tags.length ? esc(tags.join(' · ')) : '표시 없음') : (k.vacant ? '빈집 ' : '아님 ') + k.osc.toFixed(2) + '%' + (tags.some(t => t.includes('입주')) ? ' · 입주' : ''))}${ckc('공시', disc ? (disc.includes('회피') || disc.includes('주의') ? false : true) : null, disc ? esc(disc.replace('공시 ', '')) : '60일 표시 없음')}</div>
       </section>
     <section id="viewbox"></section>
-    <section><div style="display:flex;justify-content:space-between;align-items:baseline"><b style="font-size:15px">수급 빈집 오실레이터</b>
-      ${k.osc == null ? '' : `<span style="font-size:13px;font-weight:700;color:${k.vacant ? 'var(--down)' : 'var(--up)'}">${k.vacant ? '빈집' : '보유 중'} · ${k.osc.toFixed(2)}%</span>`}</div>
-      ${s.osc && s.osc.length ? '<div id="c4"></div>' : '<p class="empty">수급 자료 없음 (다음 자료 갱신부터)</p>'}</section>
+    <section><div style="display:flex;justify-content:space-between;align-items:baseline"><b style="font-size:15px">수급 오실레이터</b>
+      ${k.osc2 != null ? `<span style="font-size:13px;font-weight:700;color:${k.osc2 >= 0 ? 'var(--up)' : 'var(--down)'}">P${Math.round(k.osc2_p)} · ${k.osc2 >= 0 ? '+' : ''}${k.osc2.toFixed(3)}%</span>`
+        : k.osc == null ? '' : `<span style="font-size:13px;font-weight:700;color:${k.vacant ? 'var(--down)' : 'var(--up)'}">${k.vacant ? '빈집' : '보유 중'} · ${k.osc.toFixed(2)}%</span>`}</div>
+      ${(s.osc2 && s.osc2.length) || (s.osc && s.osc.length) ? '<div id="c4"></div>' : '<p class="empty">수급 자료 없음</p>'}
+      ${s.osc2 && s.osc2.length && k.osc != null ? `<div class="small" style="margin-top:6px;display:flex;justify-content:space-between"><span>120일 누적</span><b style="color:${k.vacant ? 'var(--down)' : 'var(--up)'}">${k.vacant ? '빈집 ' : ''}${k.osc.toFixed(2)}%</b></div>` : ''}</section>
     <section id="anbox"></section>
     <section><div style="font-size:15px;font-weight:700;margin-bottom:8px">내 메모</div>
       <textarea id="memo" placeholder="왜 봤는지 한 줄">${esc(LS.get('memo_' + s.code, ''))}</textarea></section>
@@ -1034,10 +1036,10 @@ function holdMark(code) {
   load('hold.json').then(j => { TD.hold = j; go(); }).catch(() => {});
 }
 function oscChart() {
-  const el = document.getElementById('c4'), o = D.s.osc; if (!el || !o || !o.length) return;
+  const n2 = D.s.osc2 && D.s.osc2.length, el = document.getElementById('c4'), o = n2 ? D.s.osc2 : D.s.osc; if (!el || !o || !o.length) return;
   const c4 = LightweightCharts.createChart(el, Object.assign(theme(), {autoSize: true, handleScale: {axisPressedMouseMove: {time: true, price: false}, pinch: true},
     handleScroll: {horzTouchDrag: true, vertTouchDrag: false}, rightPriceScale: {borderVisible: false}, timeScale: {borderVisible: false},
-    localization: {priceFormatter: p => p.toFixed(2) + '%', dateFormat: 'yy-MM-dd'}})); D.c4 = c4;
+    localization: {priceFormatter: p => p.toFixed(n2 ? 3 : 2) + '%', dateFormat: 'yy-MM-dd'}})); D.c4 = c4;
   const b = c4.addBaselineSeries({baseValue: {type: 'price', price: 0}, lineWidth: 2, priceLineVisible: false,
     topLineColor: css('--up'), topFillColor1: css('--up') + '40', topFillColor2: css('--up') + '08',
     bottomLineColor: css('--down'), bottomFillColor1: css('--down') + '08', bottomFillColor2: css('--down') + '40'});
