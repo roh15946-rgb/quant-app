@@ -47,6 +47,8 @@ section{margin:12px 16px 0;background:var(--card);border:1px solid var(--line);b
 .nm b{font-size:15px;font-weight:600;display:flex;align-items:center;gap:5px}
 .meta{display:flex;gap:4px;align-items:center;overflow:hidden;white-space:nowrap}
 .meta span{font-size:12px;color:var(--ink3)}
+.bdg{display:flex;flex-wrap:wrap;gap:4px;margin-top:6px}
+.bdg em{font-style:normal;font-size:11px;font-weight:600;color:var(--ink2);background:var(--chip);border-radius:6px;padding:3px 7px;white-space:nowrap}
 .meta em,.tag{font-style:normal;font-size:11px;font-weight:600;color:var(--ink2);background:var(--chip);border-radius:6px;padding:3px 7px;white-space:nowrap}
 .pf{text-align:right;flex:none}.pf b{display:block;font-size:15px;font-weight:700}.pf span{font-size:11px;color:var(--ink3)}
 .star{color:#e8a317}
@@ -288,8 +290,8 @@ function vStocks() {
   const ST = stars(); let rows = [], label = '';
   const latest = {}; days.slice().reverse().forEach(d => d.items.forEach(it => { latest[it.code] = Object.assign({}, it, {date: d.date}); }));
   const row = it => `<div class="row" data-code="${esc(it.code)}">${CMP.on && SV.mode === 'sector' && SV.cat ? `<span style="flex:none;width:22px;height:22px;border-radius:6px;border:2px solid ${CMP.sel.some(x => x.code === it.code) ? 'var(--on)' : 'var(--line)'};background:${CMP.sel.some(x => x.code === it.code) ? 'var(--on)' : 'transparent'};color:var(--onTx);display:flex;align-items:center;justify-content:center;font-size:13px;font-weight:800">${CMP.sel.some(x => x.code === it.code) ? '✓' : ''}</span>` : ''}${rsBox(it.rs)}
-    <div class="nm"><b>${esc(it.name)}${ST.includes(it.code) ? `<span class="star">${STAR(true)}</span>` : ''}</b><div class="meta"><span>${esc(SV.mode === 'date' && SV.date !== 'ALL' ? it.sector : (it.date || '').slice(5) + ' 등록 · ' + (it.sector || ''))}</span>${(it.tags || []).slice(0, 1).map(t => `<em>${esc(t)}</em>`).join('')}${earnBadge(it.code)}${eqBadge(it)}</div></div>
-    <div class="pf">${(SV.mode === 'date' && SV.date !== 'ALL' ? SV.date : it.date) === (days[0] && days[0].date) ? '<span>최근 등록</span>' : it.perf == null ? '' : `<b style="color:${it.perf >= 0 ? 'var(--up)' : 'var(--down)'}">${pct(it.perf)}</b><span>코스피 대비 ${it.perf_k == null ? '-' : pct(it.perf_k) + 'p'}</span>`}</div></div>`;
+    <div class="nm"><b>${esc(it.name)}${ST.includes(it.code) ? `<span class="star">${STAR(true)}</span>` : ''}</b><div class="meta"><span>${esc(SV.mode === 'date' && SV.date !== 'ALL' ? it.sector : (it.date || '').slice(5) + ' 포착 · ' + (it.sector || ''))}</span></div>${bdgLine(it)}</div>
+    <div class="pf">${(SV.mode === 'date' && SV.date !== 'ALL' ? SV.date : it.date) === (days[0] && days[0].date) ? '<span>최근 포착</span>' : it.perf == null ? '' : `<b style="color:${it.perf >= 0 ? 'var(--up)' : 'var(--down)'}"><span style="font-size:11px;font-weight:500;color:var(--ink3)">포착 후 </span>${pct(it.perf)}</b><span>코스피 대비 ${it.perf_k == null ? '-' : pct(it.perf_k) + 'p'}</span>`}</div></div>`;
   if (false) {
     const q = '';
     rows = Object.values(latest).filter(x => (x.name || '').toLowerCase().includes(q) || x.code.includes(q)).sort((a, b) => (b.rs || 0) - (a.rs || 0));
@@ -306,7 +308,7 @@ function vStocks() {
     label = (ALL ? '전체' : SV.date.slice(5)) + ' ' + gl(SV.grp);
     h += `<section style="padding:16px 20px 8px"><div class="hd" style="padding:0 0 6px"><b style="font-size:15px">${ALL ? `최근 ${days.length}거래일 ${day.items.length}종목` : SV.date.slice(5) + ' 등록 ' + day.items.length + '종목'}${SV.flt.length ? ` → ${rows.length}` : ''}</b><span class="small">등록 후 수익률</span></div>
       <div class="chips" style="margin-bottom:4px">${['all', ...grps].map(k => `<button class="chip ${SV.grp === k ? 'on' : ''}" data-grp="${k}">${gl(k)} ${k === 'all' ? day.items.length : day.items.filter(x => x.group === k).length}</button>`).join('')}</div>
-      ${rows.length ? rows.map(row).join('') : '<p class="empty">이날 등록 종목 없음</p>'}</section>`;
+      ${rows.length ? rows.map(row).join('') : '<p class="empty">이날 포착 종목 없음</p>'}</section>`;
   } else if (SV.mode === 'sector') {
     const all = Object.values(latest), cats = (LISTS.cats || []).map(c => c.name);
     const byCat = {}; all.forEach(it => (byCat[it.cat_name || '기타'] = byCat[it.cat_name || '기타'] || []).push(it));
@@ -808,13 +810,14 @@ function renderDetail() {
   const s = D.s, el = document.getElementById('detail'), b = s.bars, n = b.length, L = b[n - 1], P = b[n - 2] || L, ch = L[4] / P[4] - 1, k = s.checks || {};
   const regs = s.regs || [], first = regs[0];
   let perf = '';
-  if (first) { const i0 = b.findIndex(x => x[0] === first); if (i0 >= 0) perf = `${first.slice(5)} 처음 등록 후 ${pct(L[4] / b[i0][4] - 1)} · 등록 ${regs.length}번`; }
+  if (first) { const i0 = b.findIndex(x => x[0] === first); if (i0 >= 0) perf = `${first.slice(5)} 처음 포착 후 ${pct(L[4] / b[i0][4] - 1)} · 포착 ${regs.length}번`; }
   const ok = v => v === true ? ['좋음', 'var(--good)', 'var(--goodbg)'] : v === false ? ['주의', '#c2610c', 'rgba(255,159,26,.18)'] : ['보통', 'var(--ink2)', 'var(--line)'];
   const ckc = (lab, v, txt) => { const o = ok(v); return `<div class="ck"><div class="t">${lab}<em style="color:${o[1]};background:${o[2]}">${o[0]}</em></div><b>${txt}</b></div>`; };
   const gate = HOME && HOME.gate ? `시장 신호 ${(SIG[HOME.gate.state] || [0, '-'])[1]}` : '';
   const tags = (k.tags || []).filter(t => !t.startsWith('공시')), disc = (k.tags || []).find(t => t.startsWith('공시'));
   el.innerHTML = dHead(s.name, s.code) + `
     <div class="dinfo" id="dinfo"><div style="display:flex;justify-content:space-between;align-items:center;gap:8px"><div class="small" style="font-size:14px">${esc(s.name)} · ${esc(s.code)}${k.sector ? ` · <span data-cmpsec style="text-decoration:underline;text-underline-offset:3px;cursor:pointer">${esc(k.sector)}</span>` : ''}</div><span id="buyslot"></span></div>
+      ${bdgLine(Object.assign({code: s.code, rs: k.rs}, k, latestMap()[s.code] || {}))}
       <div class="px"><b>${fmt(L[4])}</b><span style="color:${ch >= 0 ? 'var(--up)' : 'var(--down)'}">${ch >= 0 ? '+' : ''}${(ch * 100).toFixed(2)}%</span></div></div>
     <div class="ccard"><div style="display:flex;justify-content:space-between;align-items:center;padding:0 4px">
       <div class="chips">${TF.map(([k, t]) => `<button class="chip ${D.tf === k ? 'on' : ''}" data-tf="${k}">${t}</button>`).join('')}</div></div>
@@ -1437,7 +1440,7 @@ function spOn(code) {            // 서프라이즈: 발표 후 20거래일 안�
   return bizBetween(e.ad, kstToday()) <= 20 ? e.sp : null;
 }
 const BDG = (t, c, b) => `<em style="font-style:normal;font-size:11px;font-weight:700;padding:1px 6px;border-radius:6px;color:var(${c});background:var(${b})">${t}</em>`;
-function eqBadge(it) {           // 경고 → 코드33 → 서프라이즈 → 가속, 최대 2개
+function eqBadge(it, max = 2) {           // 경고 → 코드33 → 서프라이즈 → 가속, 최대 2개
   const e = EQ && EQ[it.code] || {}, sp = spOn(it.code), out = [];
   if (it.ex) out.push(BDG('이탈', '--bad', '--badbg'));
   if (it.lowper) out.push(BDG('경기 고점', '--amber', '--amberbg'));
@@ -1445,8 +1448,9 @@ function eqBadge(it) {           // 경고 → 코드33 → 서프라이즈 → 
   if (sp != null) out.push(sp > 0 ? BDG('서프라이즈 ' + pct(sp, 0), '--up', '--chip') : sp <= -0.1 ? BDG('쇼크 ' + pct(sp, 0), '--down', '--chip') : '');
   if (e.acc && !e.c33) out.push(BDG('가속', '--good', '--goodbg'));
   if (it.rs != null && it.rs < 70) out.push(BDG('후발', '--ink3', '--chip'));
-  return out.filter(Boolean).slice(0, 2).join('');
+  return out.filter(Boolean).slice(0, max).join('');
 }
+const bdgLine = it => { const h = (it.tags || []).map(t => `<em>${esc(t)}</em>`).join('') + earnBadge(it.code) + eqBadge(it, 9); return h ? `<div class="bdg">${h}</div>` : ''; };   // 12-02 배지는 셋째 줄 (넘치면 다음 줄)
 const gp = v => v === '흑전' ? '흑전' : pct(v, 0);
 function eqHTML(a) {
   const e = a.eq; if (!e || !e.rows || !e.rows.length) return '<p class="empty">DART 분기 실적이 없습니다.</p>';
