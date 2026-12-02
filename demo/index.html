@@ -195,9 +195,7 @@ function vHome() {
   const age = (Date.now() - new Date(D.ts.replace(' ', 'T') + ':00+09:00')) / 36e5;
   if (age > 80) h += `<div class="warn">마지막 자료가 ${esc(D.ts)} 입니다. 봇이 꺼져 있었거나 업로드가 실패했을 수 있습니다.</div>`;
   const tile = (n, x) => x ? `<div class="tile" data-ix="${n === '코스피' ? 'kospi' : 'kosdaq'}" style="cursor:pointer"><div class="small">${n} ›</div><b style="color:${x.above ? 'var(--up)' : 'var(--down)'}">20일선 ${pct(x.d)}</b></div>` : '';
-  h += `<section style="border-top:3px solid ${s[0]};background:color-mix(in srgb,${s[0]} 7%,var(--card))"><div class="sig" style="color:${SIGTX[st] || 'var(--ink2)'}"><span class="dot" style="background:${s[0]}"></span>시장 신호 ${s[1]}${g ? ' · ' + g.days + '일째' : ''}${g && g.intraday ? ' · 장중' : ''}</div>`;
-  h += g ? `<p class="big">오늘은<br>${HEAD[st]}</p><div class="tiles">${tile('코스피', g.ks)}${tile('코스닥', g.kq)}</div>` : '<p class="empty">시장 신호 자료 없음</p>';
-  h += '</section>';
+  h += sigCard(g ? st : null, g && g.days, g && g.intraday, g && g.ks, g && g.kq);
   if (MACRO && MACRO.items && MACRO.items.length) {
     const mv = x => x.rate ? (x.close.toFixed(2) + '%') : x.close.toLocaleString('ko-KR', {maximumFractionDigits: x.close < 100 ? 2 : 0});
     const mc = x => x.chg == null ? '' : x.rate ? `${x.chg >= 0 ? '+' : '−'}${Math.abs(x.chg * 100).toFixed(0)}bp` : pct(x.chg, 2);
@@ -407,6 +405,20 @@ function tabData(k, then) {
 const tabErr = (k, t) => page(hdr(t) + `<section><p class="empty">${TE[k].message.indexOf('404') >= 0 || TE[k].message.indexOf('아직') >= 0 ? '아직 자료가 없습니다. 다음 마감(16:00) 뒤 또는 앱_종목자료_올리기 실행 뒤에 생깁니다.' : errMsg(TE[k])}</p></section>`);
 const gst = r => !r || r[2] == null || r[4] == null ? null : (r[1] > r[2]) + (r[3] > r[4]) === 2 ? 'open' : (r[1] > r[2]) + (r[3] > r[4]) === 1 ? 'select' : 'closed';
 const GCOL = s => s ? SIG[s][0] : 'var(--line)';
+const SIGRULE = {open: '불타기 가능', select: '첫 매수 절반', closed: '신규 매수 0%'};   // 확정 규칙 문구
+function sigCard(st, days, intra, ks, kq) {     // 12-03 시장 신호 카드 (사용자 선택 디자인): 상태 줄 · 큰 결론 · 코스피/코스닥 (지수 · 20일선 거리 알약 · 20일선)
+  const c = st ? SIG[st][0] : 'var(--ink3)', f = v => v != null && v > 20000 ? v / 100 : v;
+  const col = (n, key, x) => { if (!x) return ''; const px = f(x.px), m = f(x.ma20), d = px && m ? px / m - 1 : null;
+    return `<div data-ix="${key}" style="flex:1;cursor:pointer;padding:0 14px;border-left:1px solid color-mix(in srgb,${c} 18%,var(--line))">
+      <div style="display:flex;justify-content:space-between;align-items:center"><span style="font-size:13px;color:var(--ink2)">${n}</span>${d == null ? '' : `<em style="font-style:normal;font-size:12px;font-weight:700;padding:2px 7px;border-radius:6px;color:${d >= 0 ? 'var(--up)' : 'var(--down)'};background:${d >= 0 ? 'var(--upbg)' : 'var(--downbg)'}">${pct(d)}</em>`}</div>
+      <b style="display:block;font-size:20px;font-weight:800;margin-top:6px;letter-spacing:-.02em">${px == null ? '-' : px.toLocaleString('ko-KR', {minimumFractionDigits: 2, maximumFractionDigits: 2})}</b>
+      <div style="font-size:12px;color:var(--ink3);margin-top:3px">20일선 ${m == null ? '-' : m.toLocaleString('ko-KR', {minimumFractionDigits: 2, maximumFractionDigits: 2})}</div></div>`; };
+  return `<section style="padding:12px 16px"><div style="border:1px solid color-mix(in srgb,${c} 35%,var(--line));border-radius:16px;padding:16px 0 16px;background:linear-gradient(180deg,color-mix(in srgb,${c} 9%,var(--card)),var(--card))">
+    <div style="display:flex;justify-content:space-between;align-items:center;padding:0 16px"><span style="display:flex;align-items:center;gap:7px;font-size:13.5px;font-weight:700;color:${st ? SIGTX[st] : 'var(--ink2)'}"><i style="width:9px;height:9px;border-radius:50%;background:${c}"></i>시장 신호 ${st ? SIG[st][1] : '-'}${days ? ' · ' + days + '거래일째' : ''}${intra ? ' · 장중' : ''}</span>
+      ${st ? `<em style="font-style:normal;font-size:12px;font-weight:700;padding:3px 9px;border-radius:999px;color:${SIGTX[st]};background:color-mix(in srgb,${c} 15%,var(--card))">${SIGRULE[st]}</em>` : ''}</div>
+    <div style="font-size:24px;font-weight:800;letter-spacing:-.02em;margin:12px 16px 14px">${st ? HEAD[st] : '시장 신호 자료 없음'}</div>
+    <div style="display:flex;border-top:1px solid color-mix(in srgb,${c} 18%,var(--line));padding-top:14px">${col('코스피', 'kospi', ks).replace('border-left:1px solid', 'border-left:0 solid')}${col('코스닥', 'kosdaq', kq)}</div></div></section>`;
+}
 function spark(vals, opt = {}) {
   const v = vals.filter(x => x != null); if (v.length < 2) return '';
   const W = 300, H = opt.h || 54, lo = opt.lo ?? Math.min(...v), hi = opt.hi ?? Math.max(...v), sx = W / (vals.length - 1), sy = y => H - 3 - (y - lo) / ((hi - lo) || 1) * (H - 6);
@@ -428,9 +440,7 @@ function vMarket() {
   if (G.length) {
     const last = G[G.length - 1][1], L = GR[GR.length - 1]; let run = 0; for (let i = G.length - 1; i >= 0 && G[i][1] === last; i--) run++;
     const ix = (n, c, m) => { if (c > 20000) { c /= 100; m /= 100; } return `<div class="tile"><div class="small">${n}</div><b>${fmt(c)}</b><div style="font-size:12.5px;font-weight:700;color:${c >= m ? 'var(--up)' : 'var(--down)'}">20일선 ${fmt(m)} · ${pct(c / m - 1)}</div></div>`; };   // 12-03 키움 ×100 배율이면 맞춤
-    h += card('시장 신호', `${run}거래일째`, `<div style="display:flex;align-items:center;gap:10px;margin-top:10px"><span style="width:14px;height:14px;border-radius:50%;background:${GCOL(last)}"></span><b style="font-size:20px;color:${SIGTX[last]}">${HEAD[last]}</b></div>
-      <div style="display:flex;gap:8px;margin-top:12px">${ix('코스피', L[1], L[2])}${ix('코스닥', L[3], L[4])}</div>
-`).replace('<section>', `<section style="border-top:3px solid ${GCOL(last)};background:color-mix(in srgb,${GCOL(last)} 7%,var(--card))">`);   // 12-02 ④ 신호색 윗선
+    h += sigCard(last, run, false, {px: L[1], ma20: L[2]}, {px: L[3], ma20: L[4]});   // 12-03 홈과 같은 카드
   }
   h += macroBar();
   if (M.breadth && M.breadth.length > 5) {        // 12-03 시장 폭 (전 종목)
@@ -508,6 +518,7 @@ function vMarket() {
   page(h + '<div style="height:16px"></div>');
   todo.forEach(f => f());
   hmCard();
+  document.querySelectorAll('#page [data-ix]').forEach(b => b.onclick = () => openIndex(b.dataset.ix));
   if (PCX()) { if (FR) frDraw(); if (FS) fsDraw(); if (!FR || Date.now() - FRT > 60000) frLoad(); }
   document.querySelectorAll('[data-flp]').forEach(b => b.onclick = () => { LS.set('flp', b.dataset.flp); vMarket(); });
 
