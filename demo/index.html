@@ -1413,9 +1413,23 @@ function hmCol(v, mx) {                    // [바탕, 글자]
   const sc = HM.m === 'f' ? mx || 1 : [3, 8, 15][HM.p], t = Math.min(1, Math.abs(v) / sc), a = 0.18 + 0.72 * t;
   return [v >= 0 ? `rgba(229,57,69,${a})` : `rgba(37,99,235,${a})`, a > 0.5 ? '#fff' : 'var(--ink)'];
 }
+// 12-03 히트맵 이름: 같은 테마 ETF 는 한 칸(시총 큰 것 대표), 긴 이름은 짧게
+const HM_GRP = {'2차전지산업': '2차전지', '2차전지테마': '2차전지', '바이오': '바이오', '바이오TOP10': '바이오', '코스닥150바이오테크': '바이오', 'K방산': '방산', 'K방산&우주': '방산',
+  '화장품': '화장품', '화장품TOP3플러스': '화장품', '원자력TOP10': '원전', 'K-원전': '원전', '로봇액티브': '로봇', 'K-로봇액티브': '로봇', '태양광&ESS': '신재생', 'Fn친환경에너지': '신재생', 'K-신재생에너지액티브': '신재생'};
+const HM_NM = {'코스피고배당': '고배당', '200 중공업': '중공업', '200 생활소비재': '생활소비재', 'AI전력핵심설비': '전력설비', '조선TOP3플러스': '조선', '중국소비테마': '중국소비', 'Fn K-푸드': 'K푸드',
+  '게임산업': '게임', '미디어&엔터테인먼트': '엔터', '네트워크인프라': '네트워크', '소프트웨어': 'SW', 'AI반도체핵심공정': 'AI반도체', '반도체전공정': '전공정', '반도체후공정': '후공정', '지주회사': '지주', 'K콘텐츠': '콘텐츠', '우주항공': '우주항공'};
+const hmName = k => HM_GRP[k] || HM_NM[k] || k.replace(/^(200|Fn|K-)\s?/, '').replace(/(TOP\d+|플러스|액티브|테마)$/g, '');
+function hmThemes(A) {
+  const G = {}; A.forEach(t => { const g = hmName(t.k); if (!G[g] || (t.cap || 0) > (G[g].cap || 0)) G[g] = Object.assign({}, t, {nm: g}); });
+  return Object.values(G);
+}
+function fitPx(txt, w, base, min = 9) {      // 글자 수로 칸 폭에 맞는 크기 (한글 1em · 영숫자 0.6em)
+  const em = [...String(txt)].reduce((a, ch) => a + (/[가-힣]/.test(ch) ? 1 : 0.62), 0);
+  return Math.max(min, Math.min(base, w / Math.max(em, 1)));
+}
 function hmCard() {                        // 12-03 섹터 히트맵: 섹터 ETF 한 칸 · 지표(등락률/평균 RS/외인·기관) · 기간 · 히트맵/랭킹 · 누르면 구성종목
   const el = document.getElementById('hmcard'), H = TD.mkt && TD.mkt.heat; if (!el || !H || !H.themes) return;
-  const T = H.themes, vals = T.map(t => hmVal(t)).filter(v => v != null), mx = Math.max(1, ...vals.map(Math.abs));
+  const T = hmThemes(H.themes), vals = T.map(t => hmVal(t)).filter(v => v != null), mx = Math.max(1, ...vals.map(Math.abs));
   const up = HM.m === 'rs' ? null : vals.filter(v => v > 0).length, dn = HM.m === 'rs' ? null : vals.filter(v => v < 0).length;
   const top = T.slice().sort((a, b) => (hmVal(b) ?? -1e12) - (hmVal(a) ?? -1e12))[0];
   const seg = (k, opts) => `<div class="seg" style="margin:0;display:inline-flex;width:auto">${opts.map(([v, t]) => `<button data-hm-${k}="${v}" class="${String(HM[k]) === String(v) ? 'on' : ''}" style="padding:6px 10px">${t}</button>`).join('')}</div>`;
@@ -1424,14 +1438,14 @@ function hmCard() {                        // 12-03 섹터 히트맵: 섹터 ETF
     <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-top:8px"><div class="chips">${[['r', '등락률'], ['rs', '평균 RS'], ['f', '외인·기관']].map(([k, t]) => `<button class="chip ${HM.m === k ? 'on' : ''}" data-hm-m="${k}">${t}</button>`).join('')}</div>${HM.v === 'map' ? seg('s', [['cap', '시총'], ['n', '종목수']]) : ''}</div>
     <div style="display:flex;justify-content:space-between;align-items:center;margin-top:10px;padding:10px 12px;border:1px solid var(--line);border-radius:12px;font-size:13px;font-weight:700">
       <span>${up == null ? `${T.length}개 섹터` : `<span style="color:var(--up)">상승 ${up}</span> · <span style="color:var(--down)">하락 ${dn}</span>`}</span>
-      ${top ? `<span style="color:${HM.m === 'rs' ? 'var(--good)' : (hmVal(top) || 0) >= 0 ? 'var(--up)' : 'var(--down)'}">주도 ${esc(top.k)} ${hmFmt(hmVal(top))}</span>` : ''}</div>`;
-  if (HM.v === 'map') h += `<div id="hmbox" style="position:relative;height:440px;margin-top:10px"></div>`;
+      ${top ? `<span style="color:${HM.m === 'rs' ? 'var(--good)' : (hmVal(top) || 0) >= 0 ? 'var(--up)' : 'var(--down)'}">주도 ${esc(top.nm)} ${hmFmt(hmVal(top))}</span>` : ''}</div>`;
+  if (HM.v === 'map') h += `<div id="hmbox" style="position:relative;height:520px;margin-top:10px"></div>`;
   else {
     const R = T.slice().sort((a, b) => (hmVal(b) ?? -1e12) - (hmVal(a) ?? -1e12));
     h += '<div style="margin-top:6px">' + R.map((t, i) => { const v = hmVal(t), c = HM.m === 'rs' ? 'var(--good)' : (v || 0) >= 0 ? 'var(--up)' : 'var(--down)';
       return `<div data-hmt="${esc(t.k)}" style="display:grid;grid-template-columns:22px 1fr auto;gap:10px;align-items:center;padding:10px 0;border-top:1px solid var(--line2);cursor:pointer">
         <b style="color:var(--ink3);font-size:13px">${i + 1}</b>
-        <div style="min-width:0"><div style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis"><b style="font-size:14.5px">${esc(t.k)}</b> <span class="small">대장 ${esc(t.lead[1])}</span></div>
+        <div style="min-width:0"><div style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis"><b style="font-size:14.5px">${esc(t.nm)}</b> <span class="small">대장 ${esc(t.lead[1])}</span></div>
           <div style="height:6px;border-radius:3px;background:var(--chip);margin-top:6px"><div style="height:6px;border-radius:3px;width:${v == null ? 0 : Math.max(3, Math.abs(v) / (HM.m === 'rs' ? 99 : mx) * 100)}%;background:${c}"></div></div></div>
         <div style="text-align:right"><b style="font-size:14.5px;color:${c}">${hmFmt(v)}</b><div class="small">${HM.m === 'rs' ? hmFmt(t.r[HM.p], 'r') : 'RS ' + (t.rs ?? '-')}</div></div></div>`; }).join('') + '</div>';
   }
@@ -1442,12 +1456,14 @@ function hmCard() {                        // 12-03 섹터 히트맵: 섹터 ETF
   if (box) {
     const W = box.clientWidth, HH = box.clientHeight, G = 3;
     box.innerHTML = sqz(T.map(t => ({t, v: HM.s === 'n' ? t.n : Math.sqrt(Math.max(1, t.cap || 1))})), 0, 0, W, HH).map(b => {
-      const t = b.t, v = hmVal(t), [bg, fg] = hmCol(v, mx), w = b.w - G, hh = b.h - G, big = Math.max(13, Math.min(26, Math.sqrt(w * hh) / 6.5));
-      const badge = HM.m === 'rs' ? hmFmt(t.r[HM.p], 'r') : 'RS ' + (t.rs ?? '-');
-      return `<div data-hmt="${esc(t.k)}" style="position:absolute;left:${b.x}px;top:${b.y}px;width:${w}px;height:${hh}px;border-radius:10px;background:${bg};color:${fg};padding:${hh > 70 ? 10 : 6}px;overflow:hidden;cursor:pointer;display:flex;flex-direction:column;justify-content:space-between">
-        <div style="display:flex;justify-content:space-between;gap:4px;align-items:flex-start"><b style="font-size:${w > 110 ? 13.5 : 11.5}px;line-height:1.2;word-break:keep-all">${esc(t.k)}</b>${w > 120 && hh > 60 ? `<em style="font-style:normal;flex:none;font-size:10.5px;font-weight:800;padding:2px 6px;border-radius:6px;background:rgba(0,0,0,.18)">${badge}</em>` : ''}</div>
-        ${hh > 44 ? `<b style="font-size:${big}px;letter-spacing:-.02em">${hmFmt(v)}</b>` : ''}
-        ${hh > 110 && w > 120 ? `<div style="display:flex;justify-content:space-between;align-items:center;gap:4px;font-size:11px;font-weight:700"><span style="padding:2px 8px;border-radius:999px;background:rgba(0,0,0,.22);white-space:nowrap;overflow:hidden;text-overflow:ellipsis">대장 ${esc(t.lead[1])}</span><span style="opacity:.85;flex:none">${t.n}종목</span></div>` : ''}</div>`; }).join('');
+      const t = b.t, v = hmVal(t), [bg, fg] = hmCol(v, mx), w = b.w - G, hh = b.h - G, pad = hh > 70 && w > 90 ? 10 : 6, iw = w - pad * 2, vt = hmFmt(v);
+      const badge = HM.m === 'rs' ? hmFmt(t.r[HM.p], 'r') : 'RS ' + (t.rs ?? '-'), showB = w > 130 && hh > 64;
+      const nf = fitPx(t.nm, iw - (showB ? 54 : 0), w > 110 ? 14 : 12.5, 8.5), vf = fitPx(vt, iw, Math.max(12, Math.min(26, Math.sqrt(w * hh) / 6.5)), 8.5);
+      const showV = hh > 38, showL = hh > 110 && w > 120;
+      return `<div data-hmt="${esc(t.k)}" style="position:absolute;left:${b.x}px;top:${b.y}px;width:${w}px;height:${hh}px;border-radius:${w < 60 || hh < 50 ? 7 : 10}px;background:${bg};color:${fg};padding:${pad}px;overflow:hidden;cursor:pointer;display:flex;flex-direction:column;justify-content:${showV ? 'space-between' : 'center'};box-sizing:border-box">
+        <div style="display:flex;justify-content:space-between;gap:4px;align-items:center;min-width:0"><b style="font-size:${nf.toFixed(1)}px;line-height:1.15;white-space:nowrap">${esc(t.nm)}</b>${showB ? `<em style="font-style:normal;flex:none;font-size:10.5px;font-weight:800;padding:2px 6px;border-radius:6px;background:rgba(0,0,0,.18)">${badge}</em>` : ''}</div>
+        ${showV ? `<b style="font-size:${vf.toFixed(1)}px;letter-spacing:-.02em;white-space:nowrap">${vt}</b>` : ''}
+        ${showL ? `<div style="display:flex;justify-content:space-between;align-items:center;gap:4px;font-size:11px;font-weight:700"><span style="padding:2px 8px;border-radius:999px;background:rgba(0,0,0,.22);white-space:nowrap;overflow:hidden;text-overflow:ellipsis">대장 ${esc(t.lead[1])}</span><span style="opacity:.85;flex:none">${t.n}종목</span></div>` : ''}</div>`; }).join('');
   }
   el.querySelectorAll('[data-hmt]').forEach(b => b.onclick = () => hmSheet(T.find(t => t.k === b.dataset.hmt)));
 }
@@ -1455,7 +1471,7 @@ function hmSheet(t) {
   if (!t) return;
   const P = HM.p, pv = r => P === 0 && HLIVE && HLIVE.q && HLIVE.q[r[0]] != null ? HLIVE.q[r[0]] : r[4 + P];
   const M = t.mem.slice().sort((a, b) => (b[2] || 0) - (a[2] || 0)), tv = hmVal(t, 'r'), tf = t.f ? t.f[P] : null;
-  sheet(`<div style="display:flex;justify-content:space-between;align-items:flex-start;gap:10px"><div><b style="font-size:18px">${esc(t.k)}</b> <em style="font-style:normal;font-size:11.5px;font-weight:700;padding:2px 7px;border-radius:6px;color:var(--good);background:var(--goodbg)">평균 RS ${t.rs ?? '-'}</em>
+  sheet(`<div style="display:flex;justify-content:space-between;align-items:flex-start;gap:10px"><div><b style="font-size:18px">${esc(t.nm || t.k)}</b> <em style="font-style:normal;font-size:11.5px;font-weight:700;padding:2px 7px;border-radius:6px;color:var(--good);background:var(--goodbg)">평균 RS ${t.rs ?? '-'}</em>
       <div class="small" style="margin-top:4px">${t.n}종목 · ${['당일', '5일', '20일'][P]}</div></div>
     <div style="text-align:right"><b style="font-size:20px;color:${(tv || 0) >= 0 ? 'var(--up)' : 'var(--down)'}">${hmFmt(tv, 'r')}</b>${tf == null ? '' : `<div style="font-size:12.5px;font-weight:700;color:${tf >= 0 ? 'var(--up)' : 'var(--down)'}">외인·기관 ${hmFmt(tf, 'f')}</div>`}</div></div>
     <div style="margin-top:8px">${M.map(r => { const v = pv(r), f = r[7 + P];
