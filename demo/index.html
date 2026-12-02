@@ -195,7 +195,7 @@ function vHome() {
   const age = (Date.now() - new Date(D.ts.replace(' ', 'T') + ':00+09:00')) / 36e5;
   if (age > 80) h += `<div class="warn">마지막 자료가 ${esc(D.ts)} 입니다. 봇이 꺼져 있었거나 업로드가 실패했을 수 있습니다.</div>`;
   const tile = (n, x) => x ? `<div class="tile" data-ix="${n === '코스피' ? 'kospi' : 'kosdaq'}" style="cursor:pointer"><div class="small">${n} ›</div><b style="color:${x.above ? 'var(--up)' : 'var(--down)'}">20일선 ${pct(x.d)}</b></div>` : '';
-  h += `<section style="border-top:3px solid ${s[0]}"><div class="sig" style="color:${SIGTX[st] || 'var(--ink2)'}"><span class="dot" style="background:${s[0]}"></span>시장 신호 ${s[1]}${g ? ' · ' + g.days + '일째' : ''}${g && g.intraday ? ' · 장중' : ''}</div>`;
+  h += `<section style="border-top:3px solid ${s[0]};background:color-mix(in srgb,${s[0]} 7%,var(--card))"><div class="sig" style="color:${SIGTX[st] || 'var(--ink2)'}"><span class="dot" style="background:${s[0]}"></span>시장 신호 ${s[1]}${g ? ' · ' + g.days + '일째' : ''}${g && g.intraday ? ' · 장중' : ''}</div>`;
   h += g ? `<p class="big">오늘은<br>${HEAD[st]}</p><div class="tiles">${tile('코스피', g.ks)}${tile('코스닥', g.kq)}</div>` : '<p class="empty">시장 신호 자료 없음</p>';
   h += '</section>';
   if (MACRO && MACRO.items && MACRO.items.length) {
@@ -211,13 +211,19 @@ function vHome() {
   const rows = W.filter(w => w.group === vHome.tab).sort((a, b) => (b.rs || 0) - (a.rs || 0));
   h += rows.length ? rows.map(w => `<div class="row" data-code="${esc(w.code)}">${rsBox(w.rs)}
     <div class="nm"><b>${esc(w.name)}</b><div class="meta"><span>${esc([w.sector, w.d20 == null ? '' : '20일선 ' + pct(w.d20, 0)].filter(Boolean).join(' · '))}</span>${(w.tags || []).slice(0, 2).map(t => `<em>${esc(t)}</em>`).join('')}${earnBadge(w.code)}${eqBadge(w)}</div></div>
-    <div class="pf"><b>${w.close == null ? '' : fmt(w.close)}</b></div></div>`).join('') : '<p class="empty">오늘 목록 없음</p>';
+    ${spark((latestMap()[w.code] || {}).sp)}<div class="pf"><b>${w.close == null ? '' : fmt(w.close)}</b></div></div>`).join('') : '<p class="empty">오늘 목록 없음</p>';
   h += '</section>';
+  if (!TD.hold && !TE.hold && !vHome.hl) { vHome.hl = 1; load('hold.json').then(j => { TD.hold = j; if (cur === 'home') vHome(); }).catch(e => { TE.hold = e; }); }
+  if (TD.hold && TD.hold.rows && TD.hold.rows.length) {      // 12-03 보유 전량 손절 시 계좌 손실
+    const tot = TD.hold.total || 0, Ls = TD.hold.rows.filter(r => r.cur != null && r.stop != null && r.qty).reduce((a, r) => a + Math.max(0, r.cur - r.stop) * r.qty, 0);
+    h += `<section data-go="hold" style="cursor:pointer;display:flex;justify-content:space-between;align-items:baseline"><span style="font-size:14px;color:var(--ink2)">보유 ${TD.hold.rows.length}종목 · 전량 손절 시</span><b style="font-size:16px;color:${Ls > 0 ? 'var(--down)' : 'var(--ink3)'}">${tot && Ls > 0 ? '−' + (Ls / tot * 100).toFixed(1) + '%' : '0.0%'}</b></section>`;
+  }
   const m = D.month;
   if (m) h += `<section class="mon"><div><div style="font-size:14px;color:var(--ink2)">이번 달 규칙 밖 매매</div><div class="small" style="margin-top:4px">완료 ${m.n}건 중</div></div><b>${m.bad}<span style="font-size:16px">건</span></b></section>`;
   h += '<footer>시장 신호 = 코스피·코스닥 종가 vs 20일선 · 투자 조언 아님 · 판단은 본인</footer>';
   page(h);
   document.querySelectorAll('[data-ht]').forEach(b => b.onclick = () => { vHome.tab = b.dataset.ht; vHome(); });
+  document.querySelectorAll('[data-go]').forEach(b => b.onclick = () => { cur = b.dataset.go; LS.set('tab', cur); show(); });
   document.querySelectorAll('[data-ix]').forEach(b => b.onclick = () => openIndex(b.dataset.ix));
   document.querySelectorAll('[data-mk]').forEach(b => b.onclick = () => openIndex(b.dataset.mk, 'macro/' + b.dataset.mk + '.json'));
   bindSearch(document.getElementById('page'));
@@ -297,7 +303,7 @@ function vStocks() {
   const latest = {}; days.slice().reverse().forEach(d => d.items.forEach(it => { latest[it.code] = Object.assign({}, it, {date: d.date}); }));
   const row = it => `<div class="row" data-code="${esc(it.code)}">${CMP.on && SV.mode === 'sector' && SV.cat ? `<span style="flex:none;width:22px;height:22px;border-radius:6px;border:2px solid ${CMP.sel.some(x => x.code === it.code) ? 'var(--on)' : 'var(--line)'};background:${CMP.sel.some(x => x.code === it.code) ? 'var(--on)' : 'transparent'};color:var(--onTx);display:flex;align-items:center;justify-content:center;font-size:13px;font-weight:800">${CMP.sel.some(x => x.code === it.code) ? '✓' : ''}</span>` : ''}${rsBox(it.rs)}
     <div class="nm"><b>${esc(it.name)}${ST.includes(it.code) ? `<span class="star">${STAR(true)}</span>` : ''}</b><div class="meta"><span>${esc(SV.mode === 'date' && SV.date !== 'ALL' ? it.sector : (it.date || '').slice(5) + ' 포착 · ' + (it.sector || ''))}</span></div>${bdgLine(it)}</div>
-    <div class="pf"><b>${it.last == null ? '' : fmt(it.last)}${it.chg == null ? '' : ` <span style="font-size:12px;color:${it.chg >= 0 ? 'var(--up)' : 'var(--down)'}">${pct(it.chg)}</span>`}</b>${(SV.mode === 'date' && SV.date !== 'ALL' ? SV.date : it.date) === (days[0] && days[0].date) || it.perf == null ? '' : `<span>포착 후 <b style="display:inline;font-size:11.5px;color:${it.perf >= 0 ? 'var(--up)' : 'var(--down)'}">${pct(it.perf)}</b></span>`}</div></div>`;
+    ${spark(it.sp)}<div class="pf"><b>${it.last == null ? '' : fmt(it.last)}${it.chg == null ? '' : ` <span style="font-size:12px;color:${it.chg >= 0 ? 'var(--up)' : 'var(--down)'}">${pct(it.chg)}</span>`}</b>${(SV.mode === 'date' && SV.date !== 'ALL' ? SV.date : it.date) === (days[0] && days[0].date) || it.perf == null ? '' : `<span>포착 후 <b style="display:inline;font-size:11.5px;color:${it.perf >= 0 ? 'var(--up)' : 'var(--down)'}">${pct(it.perf)}</b></span>`}</div></div>`;
   if (false) {
     const q = '';
     rows = Object.values(latest).filter(x => (x.name || '').toLowerCase().includes(q) || x.code.includes(q)).sort((a, b) => (b.rs || 0) - (a.rs || 0));
@@ -421,13 +427,23 @@ function vMarket() {
   let h = hdr('시장', `<span class="small">${esc(M.ts)}</span>`);
   if (G.length) {
     const last = G[G.length - 1][1], L = GR[GR.length - 1]; let run = 0; for (let i = G.length - 1; i >= 0 && G[i][1] === last; i--) run++;
-    const ix = (n, c, m) => `<div class="tile"><div class="small">${n}</div><b>${fmt(c)}</b><div style="font-size:12.5px;font-weight:700;color:${c >= m ? 'var(--up)' : 'var(--down)'}">20일선 ${fmt(m)} · ${pct(c / m - 1)}</div></div>`;
+    const ix = (n, c, m) => { if (c > 20000) { c /= 100; m /= 100; } return `<div class="tile"><div class="small">${n}</div><b>${fmt(c)}</b><div style="font-size:12.5px;font-weight:700;color:${c >= m ? 'var(--up)' : 'var(--down)'}">20일선 ${fmt(m)} · ${pct(c / m - 1)}</div></div>`; };   // 12-03 키움 ×100 배율이면 맞춤
     h += card('시장 신호', `${run}거래일째`, `<div style="display:flex;align-items:center;gap:10px;margin-top:10px"><span style="width:14px;height:14px;border-radius:50%;background:${GCOL(last)}"></span><b style="font-size:20px;color:${SIGTX[last]}">${HEAD[last]}</b></div>
       <div style="display:flex;gap:8px;margin-top:12px">${ix('코스피', L[1], L[2])}${ix('코스닥', L[3], L[4])}</div>
-`).replace('<section>', `<section style="border-top:3px solid ${GCOL(last)}">`);   // 12-02 ④ 신호색 윗선
+`).replace('<section>', `<section style="border-top:3px solid ${GCOL(last)};background:color-mix(in srgb,${GCOL(last)} 7%,var(--card))">`);   // 12-02 ④ 신호색 윗선
   }
   h += macroBar();
-  if (M.heat && M.heat.rows && M.heat.rows.length) h += card('시장 히트맵', '', `<div class="chips" style="margin-top:10px">${[['d', '오늘'], ['m', '1개월'], ['y', '올해']].map(([k, t]) => `<button class="chip ${HMP === k ? 'on' : ''}" data-hmp="${k}">${t}</button>`).join('')}</div><div id="hmbox" style="margin-top:10px;position:relative;height:560px;border-radius:12px;overflow:hidden"></div>`);
+  if (M.breadth && M.breadth.length > 5) {        // 12-03 시장 폭 (전 종목)
+    const B = M.breadth, l = B[B.length - 1], p5 = B[Math.max(0, B.length - 6)], rk = (j, v) => { const w = B.slice(-60).map(x => x[j]).filter(x => x != null); return w.length ? Math.round(w.filter(x => x <= v).length / w.length * 100) : null; };
+    const dl = (a, b, u) => a == null || b == null ? '' : `<span style="font-size:12px;font-weight:700;color:${a >= b ? 'var(--up)' : 'var(--down)'}">${a >= b ? '+' : ''}${(a - b).toFixed(u)}</span>`;
+    CHS.b20 = ['20일선 위 종목 비율', [{d: B.map(x => [x[0], x[1]]), c: css('--up'), n: '20일선 위 %'}], {refs: [[50, css('--ink3')]], fmt: p => Math.round(p) + '%'}];
+    CHS.b50 = ['50일선 위 종목 비율', [{d: B.map(x => [x[0], x[2]]), c: css('--up'), n: '50일선 위 %'}], {refs: [[50, css('--ink3')]], fmt: p => Math.round(p) + '%'}];
+    CHS.bhl = ['52주 신고가 − 신저가', [{d: B.map(x => [x[0], x[3] - x[4]]), c: css('--ink2'), n: '신고가 − 신저가'}, {d: B.map(x => [x[0], x[3]]), c: css('--up'), w: 1, n: '신고가', last: false}, {d: B.map(x => [x[0], x[4]]), c: css('--down'), w: 1, n: '신저가', last: false}], {refs: [[0, css('--ink3')]], fmt: p => Math.round(p).toLocaleString('ko-KR')}];
+    const ln = (k, n, v, d, r) => `<div data-ch="${k}" style="cursor:pointer;display:flex;justify-content:space-between;align-items:baseline;padding:11px 0;border-top:1px solid var(--line2)"><span style="font-size:14px;font-weight:600">${n}</span><span><b style="font-size:15px">${v}</b> ${d}${r == null ? '' : `<span class="small" style="margin-left:6px">60일 ${r}%</span>`}</span></div>`;
+    h += card('시장 폭', esc(l[0].slice(5)) + ' · 5일 변화', '<div style="margin-top:6px">' + ln('b20', '20일선 위', l[1] == null ? '-' : l[1].toFixed(0) + '%', dl(l[1], p5[1], 0), rk(1, l[1])) + ln('b50', '50일선 위', l[2] == null ? '-' : l[2].toFixed(0) + '%', dl(l[2], p5[2], 0), rk(2, l[2]))
+      + ln('bhl', '52주 신고가 · 신저가', `<span style="color:var(--up)">${l[3]}</span> · <span style="color:var(--down)">${l[4]}</span>`, '', null) + '</div>');
+  }
+  if (M.heat && M.heat.themes && M.heat.themes.length) h += `<section id="hmcard"></section>`;   // 12-03 섹터 히트맵 (벤토 · 랭킹)
   if (PCX()) h += card('투자자 점수', '<span id="fshd"></span>', '<div id="fsbox" style="margin-top:8px"><p class="empty">불러오는 중...</p></div>');
   if (M.fg && M.fg.length) {
     const f = M.fg[M.fg.length - 1][1], lab = f <= 25 ? '극단적 공포' : f <= 45 ? '공포' : f <= 55 ? '중립' : f <= 75 ? '탐욕' : '극단적 탐욕';
@@ -479,28 +495,39 @@ function vMarket() {
       <path d="M20 92 A80 80 0 0 1 ${px.toFixed(1)} ${py.toFixed(1)}" fill="none" stroke="${col}" stroke-width="14" stroke-linecap="round"/>
       <circle cx="${px.toFixed(1)}" cy="${py.toFixed(1)}" r="9" fill="var(--card)" stroke="${col}" stroke-width="4"/>
       <text x="100" y="84" text-anchor="middle" font-size="30" font-weight="800" fill="var(--ink)">${Math.round(f)}</text></svg>
-      <div style="font-size:14px;font-weight:700;color:${col};margin-top:-2px">공포·탐욕 · ${lab}</div></div>`; };
+      <div style="display:flex;justify-content:space-between;width:220px;max-width:100%;margin:-4px auto 0;font-size:11px;font-weight:600;color:var(--ink3)"><span>0</span><span>50</span><span>100</span></div>
+      <div style="font-size:14px;font-weight:700;color:${col};margin-top:2px">공포·탐욕 · ${lab}</div></div>`; };
   const RANK = {fg: 1, ud: 1, fr20: 1, cr: 1};      // q = 오른쪽이 공포 쪽 → 값 자체의 60일 순위로 바꿔 표시
   h = h.replace('%%PSY%%', () => !PSY.length ? '' : card('심리', '60일 중 위치', gauge() + `<div style="margin-top:6px">${PSY.filter(r => r[0] !== 'fg').map(([k, n, v, q]) => { const r = Math.max(0, Math.min(100, RANK[k] ? 100 - q : q));
       return `<div data-ch="${k}" style="cursor:pointer;padding:10px 0;border-top:1px solid var(--line2)">
       <div style="display:flex;justify-content:space-between;align-items:baseline"><span style="font-size:14px;font-weight:600">${n}</span><b style="font-size:15px">${v}</b></div>
-      <div style="display:flex;align-items:center;gap:10px;margin-top:8px"><div style="flex:1;position:relative;height:6px;border-radius:3px;background:var(--chip)"><i style="position:absolute;left:50%;top:-3px;bottom:-3px;width:2px;background:var(--line)"></i><span style="position:absolute;top:-4px;left:calc(${r}% - 7px);width:14px;height:14px;border-radius:50%;background:var(--card);border:3px solid var(--on)"></span></div><span style="width:34px;text-align:right;font-size:12px;font-weight:700;color:var(--ink2)">${Math.round(r)}%</span></div></div>`; }).join('')}</div>`));   // 12-02 ④ 중립 회색 트랙 + 50% 기준선
+      <div style="display:flex;align-items:center;gap:10px;margin-top:8px"><div style="flex:1;position:relative;height:6px;border-radius:3px;background:var(--chip)"><i style="position:absolute;left:50%;top:-3px;bottom:-3px;width:2px;background:var(--line)"></i><span style="position:absolute;top:-4px;left:calc(${r}% - 7px);width:14px;height:14px;border-radius:50%;background:var(--card);border:3px solid var(--on)"></span></div><span style="width:34px;text-align:right;font-size:12px;font-weight:700;color:var(--ink2)">${Math.round(r)}%</span></div>
+      <div style="display:flex;justify-content:space-between;margin-right:44px;font-size:10.5px;color:var(--ink3);margin-top:4px"><span>60일 최저</span><span>중앙</span><span>60일 최고</span></div></div>`; }).join('')}</div>`));   // 12-02 ④ 중립 회색 트랙 + 50% 기준선
   if (PCX()) h += card('오늘 투자자 순매수', FR ? FR.ts : '', '<div id="frbox" style="margin-top:10px"><p class="empty">불러오는 중...</p></div>');
   if (MACRO && MACRO.items) h += card('시장 지표', '', `<div class="mtiles" style="margin-top:10px">${MACRO.items.map(x => `<div class="mtile" data-mk="${esc(x.key)}"><div class="small">${esc(x.name)}</div><b>${x.rate ? x.close.toFixed(2) + '%' : x.close.toLocaleString('ko-KR', {maximumFractionDigits: x.close < 100 ? 2 : 0})}</b></div>`).join('')}</div>`);
   page(h + '<div style="height:16px"></div>');
   todo.forEach(f => f());
-  heatDraw();
+  hmCard();
   if (PCX()) { if (FR) frDraw(); if (FS) fsDraw(); if (!FR || Date.now() - FRT > 60000) frLoad(); }
   document.querySelectorAll('[data-flp]').forEach(b => b.onclick = () => { LS.set('flp', b.dataset.flp); vMarket(); });
-  document.querySelectorAll('[data-hmp]').forEach(b => b.onclick = () => { HMP = b.dataset.hmp; LS.set('hm_p', HMP); document.querySelectorAll('[data-hmp]').forEach(x => x.classList.toggle('on', x === b)); heatDraw(); });
+
   document.querySelectorAll('[data-mk]').forEach(b => b.onclick = () => openIndex(b.dataset.mk, 'macro/' + b.dataset.mk + '.json'));
   document.querySelectorAll('[data-ch]').forEach(b => b.onclick = () => { const c = CHS[b.dataset.ch]; if (!c) return;
-    const K = (GR || []).filter(r => r[1] != null).map(r => [r[0], r[1]]), kOn = LS.get('psy_k', true);
-    const draw = on => { if (SHC) { try { SHC.remove(); } catch (e) {} MINI = MINI.filter(x => x !== SHC); }
-      const ser = c[1].concat(on && K.length ? [{d: K, c: css('--ink3'), w: 1.5, ax: 'left', n: '코스피'}] : []);
-      document.getElementById('sh_lg').innerHTML = ser.filter(x => x.n).map(x => `<span style="display:inline-flex;align-items:center;gap:5px;margin-right:12px;font-size:12.5px;font-weight:600"><i style="width:10px;height:3px;border-radius:2px;background:${x.c}"></i>${esc(x.n)}</span>`).join('');
-      SHC = mini('sh_ch', ser, Object.assign({}, c[2])); };   // 12-01 코스피 겹쳐 보기 (왼쪽 축)
-    sheet(`<div style="display:flex;justify-content:space-between;align-items:center"><b style="font-size:17px">${c[0]}</b>${K.length ? `<button class="chip ${kOn ? 'on' : ''}" id="sh_k">코스피</button>` : ''}</div><div id="sh_lg" style="margin-top:8px"></div><div id="sh_ch" style="height:320px;margin-top:6px"></div>${c[3] || ''}`);
+    // 12-03 지표 차트: 위 = 지표(기준선 · 60일 최고/최저 점), 아래 = 같은 기간 코스피 (겹치지 않게 따로, 키움 ×100 배율 맞춤)
+    const d0 = c[1].map(x => (x.d.find(y => y[1] != null) || [])[0]).filter(Boolean).sort()[0] || '';
+    const K = (GR || []).filter(r => r[1] != null && r[0] >= d0).map(r => [r[0], r[1] > 20000 ? r[1] / 100 : r[1]]), kOn = LS.get('psy_k', true);
+    const main = c[1][0], w60 = main ? main.d.filter(x => x[1] != null).slice(-60) : [], hiP = w60.reduce((a, x) => !a || x[1] > a[1] ? x : a, null), loP = w60.reduce((a, x) => !a || x[1] < a[1] ? x : a, null);
+    const ff = c[2].fmt || (p => (Math.round(p * 10) / 10).toLocaleString('ko-KR')), cv = w60.length ? w60[w60.length - 1][1] : null;
+    let KC = null;
+    const draw = on => { [SHC, KC].forEach(x => { if (x) { try { x.remove(); } catch (e) {} MINI = MINI.filter(y => y !== x); } }); KC = null;
+      document.getElementById('sh_lg').innerHTML = c[1].filter(x => x.n).map(x => `<span style="display:inline-flex;align-items:center;gap:5px;margin-right:12px;font-size:12.5px;font-weight:600"><i style="width:10px;height:3px;border-radius:2px;background:${x.c}"></i>${esc(x.n)}</span>`).join('');
+      document.getElementById('sh_kc').style.display = on && K.length ? '' : 'none';
+      SHC = mini('sh_ch', c[1], Object.assign({}, c[2], {marks: [hiP && [hiP[0], 'aboveBar', '최고 ' + ff(hiP[1])], loP && [loP[0], 'belowBar', '최저 ' + ff(loP[1])]].filter(Boolean)}));
+      if (on && K.length) { KC = mini('sh_kc', [{d: K, c: css('--ink2'), w: 1.5, n: '코스피'}], {fmt: p => Math.round(p).toLocaleString('ko-KR')});
+        if (SHC && KC) { let busy = false; const sync = (a, b) => a.timeScale().subscribeVisibleTimeRangeChange(r => { if (busy || !r) return; busy = true; try { b.timeScale().setVisibleRange(r); } catch (e) {} busy = false; }); sync(SHC, KC); sync(KC, SHC); } } };
+    sheet(`<div style="display:flex;justify-content:space-between;align-items:center"><b style="font-size:17px">${c[0]}</b>${K.length ? `<button class="chip ${kOn ? 'on' : ''}" id="sh_k">코스피</button>` : ''}</div>
+      ${cv == null ? '' : `<div style="display:flex;gap:16px;margin-top:8px;font-size:13px"><span>현재 <b>${ff(cv)}</b></span><span>60일 최고 <b style="color:var(--up)">${ff(hiP[1])}</b></span><span>60일 최저 <b style="color:var(--down)">${ff(loP[1])}</b></span></div>`}
+      <div id="sh_lg" style="margin-top:8px"></div><div id="sh_ch" style="height:250px;margin-top:6px"></div><div id="sh_kc" style="height:110px;margin-top:6px;border-top:1px solid var(--line2)"></div>${c[3] || ''}`);
     draw(kOn);
     const kb = document.getElementById('sh_k'); if (kb) kb.onclick = () => { const on = !kb.classList.contains('on'); kb.classList.toggle('on', on); LS.set('psy_k', on); draw(on); }; });
 }
@@ -527,15 +554,25 @@ function vHold() {
     if (r.take && r.cur >= r.take && !r.index) chk.push(['var(--up)', '+24% 도달 → 30% 익절 검토 (책 · 표시)']);
     if (r.index) chk.push(['var(--ink2)', '지수 ETF · 🟡 되면 전량 매도 (지수 규칙)']);
     if (!chk.length) chk.push(['var(--ink3)', '확인할 것 없음']);
-    const lo = Math.min(r.stop || r.cur, r.cur, r.ma20 || r.cur) * 0.99, hi = Math.max(r.take || r.cur, r.cur) * 1.01, X = v => v == null ? null : Math.max(0, Math.min(100, (v - lo) / (hi - lo) * 100));
-    const near = r.avg != null && r.ma20 != null && Math.abs(X(r.avg) - X(r.ma20)) < 14;   // 12-01 아래 글자 겹치면 20일선을 둘째 줄로
-    const mk = (v, c, t, top, row2) => v == null ? '' : `<span style="position:absolute;left:${X(v)}%;${top ? 'top:-15px' : row2 ? 'top:26px' : 'top:12px'};transform:translateX(${X(v) < 15 ? '-2px' : X(v) > 85 ? 'calc(-100% + 2px)' : '-50%'});font-size:10px;color:${c};white-space:nowrap">${t}</span><span style="position:absolute;left:${X(v)}%;top:0;width:2px;height:10px;background:${c};transform:translateX(-1px)"></span>`;
-    h += `<section${known[r.code] || API ? ` data-hc="${r.code}" style="cursor:pointer"` : ''}><div style="display:flex;justify-content:space-between;align-items:baseline"><b style="font-size:16px">${esc(r.name)}${known[r.code] || API ? ' ›' : ''} ${earnBadge(r.code)}</b><b style="color:${(r.ret || 0) >= 0 ? 'var(--up)' : 'var(--down)'}">${pct(r.ret)}</b></div>
-      <div class="small" style="margin-top:2px">${fmt(r.qty)}주 · 평균 ${fmt(r.avg)} · 현재 ${fmt(r.cur)} · 평가 ${fmt(r.eval)}${r.w != null ? ' · 비중 ' + Math.round(r.w * 100) + '%' : ''}</div>
-      ${r.index ? '' : `<div style="position:relative;height:10px;margin:24px 2px ${near ? 36 : 22}px;border-radius:5px;background:linear-gradient(90deg,color-mix(in srgb,var(--down) 25%,transparent),var(--chip) ${X(r.avg)}%,color-mix(in srgb,var(--up) 25%,transparent))">
-        ${mk(r.stop, 'var(--down)', '손절 ' + fmt(r.stop), true)}${mk(r.take, 'var(--up)', '+24% ' + fmt(r.take), true)}${mk(r.avg, 'var(--ink3)', '평균', false)}${mk(r.ma20, '#b07800', '20일선', false, near)}
-        <span style="position:absolute;left:${X(r.cur)}%;top:-3px;width:16px;height:16px;border-radius:50%;background:var(--ink);border:3px solid var(--card);transform:translateX(-50%)"></span></div>`}
-      ${chk.map(([c, t]) => `<div style="font-size:13.5px;margin-top:4px;color:${c};font-weight:600">· ${t}</div>`).join('')}</section>`;
+    // 12-03 보유 카드 (A 3열 + B 2구간 게이지): 왼쪽 손실 구간(손절~평단) · 오른쪽 수익 구간(평단~+24%) · 현재 표시 · 20일선 ▼
+    const lo = Math.min(r.stop || r.cur, r.cur), hi = Math.max(r.take || r.cur, r.cur), X = v => v == null || hi <= lo ? null : Math.max(0, Math.min(100, (v - lo) / (hi - lo) * 100));
+    const xa = X(r.avg), xc = X(r.cur), xm = X(r.ma20), up = (r.ret || 0) >= 0;
+    const near20 = r.ma20 && r.cur >= r.ma20 && r.cur / r.ma20 - 1 <= 0.02;
+    if (near20) chk.unshift(['#b07800', `20일선 근접 ${pct(r.cur / r.ma20 - 1)}`]);
+    const warn = chk.filter(c => c[1] !== '확인할 것 없음');
+    const col3 = (lab, v, d, c, dot) => `<div style="flex:1;padding:0 10px;border-left:1px solid var(--line2)"><div class="small">${dot ? `<i style="display:inline-block;width:7px;height:7px;border-radius:50%;background:${dot};margin-right:4px"></i>` : ''}${lab}</div><b style="display:block;font-size:15px;margin-top:3px">${v == null ? '-' : fmt(v)}</b><span style="font-size:12.5px;font-weight:700;color:${c}">${d}</span></div>`;
+    h += `<section${known[r.code] || API ? ` data-hc="${r.code}" style="cursor:pointer"` : ''}>
+      <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:10px"><div style="min-width:0"><div style="display:flex;align-items:center;gap:6px"><b style="font-size:17px">${esc(r.name)}</b>${r.w != null ? `<em style="font-style:normal;font-size:11.5px;font-weight:700;padding:2px 7px;border-radius:6px;background:var(--chip);color:var(--ink2)">${Math.round(r.w * 100)}%</em>` : ''}${earnBadge(r.code)}</div>
+        <div style="font-size:13px;color:var(--ink3);margin-top:4px">${fmt(r.qty)}주 · 평단 ${fmt(r.avg)} → <b style="color:var(--ink)">${fmt(r.cur)}</b></div></div>
+        <div style="text-align:right;flex:none"><b style="font-size:19px;color:${up ? 'var(--up)' : 'var(--down)'}">${pct(r.ret)}</b><div style="font-size:13px;font-weight:600;color:var(--ink2);margin-top:2px">${r.eval == null ? '' : (r.eval / 1e4).toFixed(1) + '만'}</div></div></div>
+      ${r.index || xc == null ? '' : `<div style="position:relative;height:8px;margin:28px 0 8px;border-radius:4px;overflow:visible;background:linear-gradient(90deg,var(--downbg) 0 ${xa}%,var(--upbg) ${xa}% 100%)">
+        <i style="position:absolute;left:${Math.min(xa, xc)}%;width:${Math.abs(xc - xa)}%;top:0;height:8px;border-radius:4px;background:${up ? 'var(--up)' : 'var(--down)'}"></i>
+        <i style="position:absolute;left:${xa}%;top:-3px;width:2px;height:14px;background:var(--ink3);transform:translateX(-1px)"></i>
+        ${xm == null ? '' : `<span style="position:absolute;left:${xm}%;top:-13px;transform:translateX(-50%);font-size:10px;color:#d99a06">▼</span>`}
+        <span style="position:absolute;left:${xc}%;top:-24px;transform:translateX(-50%);font-size:10.5px;font-weight:800;padding:1px 6px;border-radius:6px;background:var(--on);color:var(--onTx);white-space:nowrap">현재</span>
+        <span style="position:absolute;left:${xc}%;top:-4px;width:4px;height:16px;border-radius:2px;background:var(--ink);transform:translateX(-50%);box-shadow:0 0 0 2px var(--card)"></span></div>`}
+      ${r.index ? '' : `<div style="display:flex;margin:14px -10px 0;padding-top:12px;border-top:1px solid var(--line2)">${col3('손절', r.stop, r.stop && r.cur ? pct(r.stop / r.cur - 1) : '', 'var(--down)').replace('border-left:1px solid var(--line2)', 'border-left:0')}${col3('20일선', r.ma20, r.ma20 && r.cur ? pct(r.cur / r.ma20 - 1) : '', r.ma20 && r.cur >= r.ma20 ? 'var(--good)' : 'var(--down)', '#d99a06')}${col3('목표 +24%', r.take, r.take && r.cur ? pct(r.take / r.cur - 1) : '', 'var(--up)').replace('<div class="small">', '<div class="small" style="text-align:right">').replace('<b style="display:block', '<b style="text-align:right;display:block').replace('<span style="font-size:12.5px', '<span style="display:block;text-align:right;font-size:12.5px')}</div>`}
+      ${warn.length ? `<div style="margin-top:12px;padding:10px 12px;border-radius:10px;background:var(--amberbg);font-size:13px;font-weight:700;color:var(--amber)">${warn.map(c => '⚠ ' + c[1]).join('<br>')}</div>` : ''}</section>`;
   });
   page(h + '<div style="height:16px"></div>');
   const list = R.filter(r => known[r.code] || API).map(r => ({code: r.code, name: r.name}));
@@ -849,6 +886,19 @@ function stShow() {
   el.querySelectorAll('[data-stab]').forEach(b => { b.classList.toggle('on', b.dataset.stab === D.st);
     b.onclick = () => { D.st = b.dataset.stab; LS.set('dst', D.st); stShow(); const t = document.getElementById('stabs'); if (t && el.scrollTop > t.offsetTop) el.scrollTop = t.offsetTop; }; });
 }
+function xtra(b, k, s) {                // 12-03 진입 구간(피벗 = 직전 20일 고가, 책: +5% 이내) · ATR(14)% · 20일 평균 거래대금 · 섹터 안 RS 순위 (표시만)
+  const ok = v => v === true ? ['좋음', 'var(--good)', 'var(--goodbg)'] : v === false ? ['주의', '#c2610c', 'rgba(255,159,26,.18)'] : ['보통', 'var(--ink2)', 'var(--line)'];
+  const ckc = (lab, v, txt) => { const o = ok(v); return `<div class="ck"><div class="t">${lab}<em style="color:${o[1]};background:${o[2]}">${o[0]}</em></div><b>${txt}</b></div>`; };
+  const n = b.length; if (n < 25) return '';
+  const c = b[n - 1][4], piv = Math.max(...b.slice(n - 21, n - 1).map(x => x[2])), dp = c / piv - 1;
+  let tr = 0; for (let i = n - 14; i < n; i++) tr += Math.max(b[i][2] - b[i][3], Math.abs(b[i][2] - b[i - 1][4]), Math.abs(b[i][3] - b[i - 1][4]));
+  const atr = tr / 14 / c, amt = b.slice(-20).reduce((a, x) => a + x[4] * x[5], 0) / 20 / 1e8;
+  const L = latestMap(), sec = k.sector, peers = sec ? Object.values(L).filter(x => x.sector === sec).sort((x, y) => (y.rs || 0) - (x.rs || 0)) : [], ri = peers.findIndex(x => x.code === s.code);
+  return ckc('진입 구간', dp < 0 ? null : dp <= 0.05, dp < 0 ? `피벗 아래 ${pct(dp)}` : (dp <= 0.05 ? '피벗 안 ' : '피벗 ') + pct(dp))
+    + ckc('ATR 14일', atr <= 0.04 ? true : atr > 0.08 ? false : null, `${(atr * 100).toFixed(1)}% · 손절 ${(0.08 / atr).toFixed(1)}배`)
+    + ckc('거래대금 20일', amt >= 50 ? true : amt < 10 ? false : null, `${amt >= 1000 ? (amt / 1e4).toFixed(2) + '조' : Math.round(amt).toLocaleString('ko-KR') + '억'}`)
+    + (ri >= 0 && peers.length > 1 ? ckc('섹터 안 RS', ri === 0 ? true : null, `${ri + 1}위 / ${peers.length}`) : '');
+}
 function renderDetail() {
   const s = D.s, el = document.getElementById('detail'), b = s.bars, n = b.length, L = b[n - 1], P = b[n - 2] || L, ch = L[4] / P[4] - 1, k = s.checks || {};
   const regs = s.regs || [], first = regs[0];
@@ -874,7 +924,7 @@ function renderDetail() {
     <section data-st="r"><div style="font-size:15px;font-weight:700;margin-bottom:10px">우리 점검 <span class="small" style="font-weight:500">${esc(gate)}</span></div>
       <div class="grid2">${ckc('20일선', k.d20_ok, k.d20 == null ? '-' : pct(k.d20) + (k.d20_ok ? ' 위' : ' 아래'))}${ckc('52주 신고가', k.hi52_ok, k.hi52 == null ? '-' : pct(k.hi52, 0) + (k.hi52 >= -0.005 ? ' · 신고가' : ''))}
         ${ckc('고점 흐름', k.peak_ok, k.peak == null ? '-' : '60일 고점 ' + pct(k.peak, 0))}${ckc('RS', k.rs >= 80 ? true : (k.rs == null ? null : (k.rs < 50 ? false : null)), k.rs == null ? '-' : Math.round(k.rs))}
-        ${ckc('수급 빈집', k.vacant == null ? (tags.length ? true : null) : k.vacant, k.osc == null ? (tags.length ? esc(tags.join(' · ')) : '표시 없음') : (k.vacant ? '빈집 ' : '아님 ') + k.osc.toFixed(2) + '%' + (tags.some(t => t.includes('입주')) ? ' · 입주' : ''))}${ckc('공시', disc ? (disc.includes('회피') || disc.includes('주의') ? false : true) : null, disc ? esc(disc.replace('공시 ', '')) : '60일 표시 없음')}</div>
+        ${ckc('수급 빈집', k.vacant == null ? (tags.length ? true : null) : k.vacant, k.osc == null ? (tags.length ? esc(tags.join(' · ')) : '표시 없음') : (k.vacant ? '빈집 ' : '아님 ') + k.osc.toFixed(2) + '%' + (tags.some(t => t.includes('입주')) ? ' · 입주' : ''))}${ckc('공시', disc ? (disc.includes('회피') || disc.includes('주의') ? false : true) : null, disc ? esc(disc.replace('공시 ', '')) : '60일 표시 없음')}${xtra(b, k, s)}</div>
       ${k.co && k.co.length ? `<div style="display:flex;justify-content:space-between;gap:10px;padding:10px 0 0;margin-top:10px;border-top:1px solid var(--line2)"><span style="font-size:14px;font-weight:600;flex:none">동행 60일</span><b style="font-size:14px;text-align:right">${k.co.map(x => esc(x[0]) + ' ' + x[1].toFixed(2)).join(' · ')}</b></div>` : ''}
       ${k.thm && k.thm.length ? `<div style="display:flex;justify-content:space-between;gap:10px;padding:8px 0 0"><span style="font-size:14px;font-weight:600;flex:none">테마</span><span style="font-size:13px;font-weight:600;color:var(--ink2);text-align:right">${k.thm.map(esc).join(' · ')}</span></div>` : ''}
       </section>
@@ -886,10 +936,10 @@ function renderDetail() {
       ${s.osc2 && s.osc2.length && k.osc != null ? `<div class="small" style="margin-top:6px;display:flex;justify-content:space-between"><span>120일 누적</span><b style="color:${k.vacant ? 'var(--down)' : 'var(--up)'}">${k.vacant ? '빈집 ' : ''}${k.osc.toFixed(2)}%</b></div>` : ''}</section>
     <section id="anbox" data-st="a"></section>
     <section data-st="m"><div style="font-size:15px;font-weight:700;margin-bottom:8px">내 메모</div>
-      <textarea id="memo" placeholder="왜 봤는지 한 줄">${esc(LS.get('memo_' + s.code, ''))}</textarea></section>
+      ${(() => { let m = LS.get('memo_' + s.code, ''); if (typeof m === 'string') m = {why: m}; return [['why', '매수 근거'], ['stop', '손절 기준'], ['plan', '익절·이탈 계획']].map(([k2, t]) => `<div style="font-size:12.5px;font-weight:700;color:var(--ink2);margin:${k2 === 'why' ? 0 : 10}px 0 4px">${t}</div><textarea data-memo="${k2}" style="min-height:56px">${esc(m[k2] || '')}</textarea>`).join(''); })()}</section>
     <div class="dnav"><button data-p>‹ 이전</button><span class="small">${esc(s.ts || '')} 자료</span><button data-n>다음 ›</button></div>`;
   bindHead();
-  el.querySelector('#memo').oninput = e => LS.set('memo_' + s.code, e.target.value);
+  el.querySelectorAll('[data-memo]').forEach(t => t.oninput = () => { const o = {}; el.querySelectorAll('[data-memo]').forEach(x => o[x.dataset.memo] = x.value); LS.set('memo_' + s.code, o); });   // 12-03 메모 3칸
   el.querySelector('[data-p]').onclick = () => go(-1); el.querySelector('[data-n]').onclick = () => go(1);
   el.querySelectorAll('[data-tf]').forEach(x => x.onclick = () => { D.tf = x.dataset.tf; killCharts(); D.kind === 'index' ? renderIndex() : renderDetail(); });
   let sx = null, sy = null; const di = el.querySelector('#dinfo');
@@ -943,14 +993,16 @@ function mini(id, series, opt = {}) {
   el.style.position = 'relative';
   const ch = LightweightCharts.createChart(el, Object.assign(theme(), {autoSize: true, handleScale: {pinch: true, mouseWheel: true, axisPressedMouseMove: {time: true, price: false}},
     handleScroll: {horzTouchDrag: true, vertTouchDrag: false}, rightPriceScale: {borderVisible: false, scaleMargins: {top: 0.1, bottom: 0.08}},
-    timeScale: {borderVisible: false, minBarSpacing: 0.3}, localization: {priceFormatter: opt.fmt || (p => (Math.round(p * 10) / 10).toLocaleString('ko-KR')), dateFormat: 'yy-MM-dd'}}));
+    timeScale: {borderVisible: false, minBarSpacing: 0.3}, localization: {dateFormat: 'yy-MM-dd'}}));
+  const fmtR = opt.fmt || (p => (Math.round(p * 10) / 10).toLocaleString('ko-KR'));   // 12-03 축마다 따로 (왼쪽 코스피에 % 붙던 것)
   MINI.push(ch);
   series.forEach(s => {
-    const o = {color: s.c, lineWidth: s.w || 2, priceLineVisible: false, lastValueVisible: s.last !== false, crosshairMarkerRadius: 3};
+    const o = {color: s.c, lineWidth: s.w || 2, priceLineVisible: false, lastValueVisible: s.last !== false, crosshairMarkerRadius: 3, priceFormat: {type: 'custom', formatter: fmtR, minMove: 0.01}};
     if (s.ax === 'left') { o.priceScaleId = 'left'; o.priceFormat = {type: 'custom', formatter: p => Math.round(p).toLocaleString('ko-KR')}; ch.applyOptions({leftPriceScale: {visible: true, borderVisible: false}}); }
     const se = ch.addLineSeries(o);
     se.setData(s.d.filter(x => x[1] != null).map(x => ({time: x[0], value: x[1]})));
     if (s.ax !== 'left') (opt.refs || []).forEach(([v, c]) => se.createPriceLine({price: v, color: c, lineWidth: 1, lineStyle: 2, axisLabelVisible: false}));
+    if (s.ax !== 'left' && opt.marks && opt.marks.length) { se.setMarkers(opt.marks.map(([t, pos, txt]) => ({time: t, position: pos, shape: 'circle', color: pos === 'aboveBar' ? css('--up') : css('--down'), text: txt, size: 0.6}))); opt.marks = null; }
     if (s.ax !== 'left') opt.refs = null;
   });
   const n = Math.max(...series.map(s => s.d.length)); if (opt.show) ch.timeScale().setVisibleLogicalRange({from: n - opt.show, to: n + 1}); else ch.timeScale().fitContent();
@@ -1319,17 +1371,12 @@ function frLoad() {
   FRT = Date.now();
   apiGet('/api/mflow').then(j => { MF = j; frDraw(); }).catch(() => {});
   apiGet('/api/fscore?mk=' + FSM).then(j => { FS = j; fsDraw(); }).catch(() => {});
-  if (TD.mkt && TD.mkt.heat && mktOpen()) apiGet('/api/heatlive').then(j => { HLIVE = j.q || null; heatDraw(); }).catch(() => {});
+  if (TD.mkt && TD.mkt.heat && mktOpen()) apiGet('/api/heatlive').then(j => { HLIVE = j || null; hmCard(); }).catch(() => {});
   apiGet('/api/flowrank').then(j => { FR = j; const el = document.getElementById('frbox'); if (el) frDraw(); }).catch(e => { const el = document.getElementById('frbox'); if (el) el.innerHTML = `<p class="empty">${esc(e.message === 'NOAPI' ? 'PC 연결 안 됨' : e.message)}</p>`; });
 }
 // ── 12-02 시장 히트맵 (섹터 ETF → 영웅문 큰 틀 12, 표시용) · 투자자 점수 (같은 시각 최근 20거래일 대비 백분위 −100~+100)
-let HMP = LS.get('hm_p', 'd'), HLIVE = null, FS = null, FSM = 'kospi', FSO = null;
+let HM = Object.assign({p: 0, m: 'r', v: 'map', s: 'cap'}, LS.get('hm2', {})), HLIVE = null, FS = null, FSM = 'kospi', FSO = null;
 function mktOpen() { const d = new Date(Date.now() + 9 * 3600e3), w = d.getUTCDay(), m = d.getUTCHours() * 100 + d.getUTCMinutes(); return w > 0 && w < 6 && m >= 900 && m <= 1535; }
-function hcol(v) {
-  if (v == null) return ['var(--chip)', 'var(--ink3)'];
-  const sc = {d: 3, m: 15, y: 50}[HMP], t = Math.min(1, Math.abs(v) / sc), a = 0.12 + 0.78 * t;
-  return [v >= 0 ? `rgba(229,57,69,${a})` : `rgba(37,99,235,${a})`, a > 0.55 ? '#fff' : 'var(--ink)'];
-}
 function sqz(items, x, y, w, h) {          // squarified treemap: items [{v, ...}] → [{...item, x, y, w, h}]
   const out = [], tot = items.reduce((a, b) => a + b.v, 0); if (!tot || w <= 0 || h <= 0) return out;
   let rest = items.slice().sort((a, b) => b.v - a.v).map(it => Object.assign({}, it, {_a: it.v / tot * w * h}));
@@ -1343,30 +1390,69 @@ function sqz(items, x, y, w, h) {          // squarified treemap: items [{v, ...
   }
   return out;
 }
-function heatDraw() {                      // 12-02 B안: 큰 틀 상자(시총 합) 안에 종목 칸(시총), 색 = 등락
-  const el = document.getElementById('hmbox'), H = TD.mkt && TD.mkt.heat; if (!el || !H || !H.rows) return;
-  const W = el.clientWidth, HH = el.clientHeight, j = {d: 5, m: 6, y: 7}[HMP];
-  const val = r => HMP === 'd' && HLIVE && HLIVE[r[2]] != null ? HLIVE[r[2]] : r[j];
-  const caps = H.rows.map(r => r[4]).filter(Boolean).sort((a, b) => a - b), med = caps.length ? caps[caps.length >> 1] : 1;
-  const G = {}; H.rows.forEach(r => (G[r[0]] = G[r[0]] || []).push(r));
-  const f = v => v == null ? '' : (v > 0 ? '+' : '') + v.toFixed(Math.abs(v) >= 10 ? 0 : HMP === 'd' ? 2 : 1) + '%';
-  const groups = sqz(Object.entries(G).map(([g, a]) => ({g, a, v: a.reduce((s, r) => s + (r[4] || med), 0)})), 0, 0, W, HH);
-  let h = '';
-  groups.forEach(G0 => {
-    const cw = G0.a.reduce((s, r) => s + (val(r) != null ? (r[4] || med) : 0), 0), m = cw ? G0.a.reduce((s, r) => s + (val(r) != null ? val(r) * (r[4] || med) : 0), 0) / cw : null;
-    const lb = G0.h > 40 && G0.w > 50 ? 18 : 0;
-    h += `<div style="position:absolute;left:${G0.x}px;top:${G0.y}px;width:${G0.w}px;height:${G0.h}px;box-sizing:border-box;border:1px solid var(--card);background:var(--chip);overflow:hidden">`
-      + (lb ? `<div style="height:18px;padding:0 4px;display:flex;justify-content:space-between;align-items:center;font-size:11px;font-weight:700;white-space:nowrap;overflow:hidden"><span>${esc(G0.g)}</span><span style="color:${m == null ? 'var(--ink3)' : m >= 0 ? 'var(--up)' : 'var(--down)'}">${f(m)}</span></div>` : '');
-    sqz(G0.a.map(r => ({r, v: r[4] || med})), 0, lb, G0.w - 2, G0.h - 2 - lb).forEach(t => {
-      const v = val(t.r), [bg, fg] = hcol(v), fs = Math.max(9, Math.min(16, Math.sqrt(t.w * t.h) / 5)), nm = t.w > 30 && t.h > 20, pc = t.h > 30 && t.w > 30;
-      h += `<div data-hm="${t.r[2]}" data-hn="${esc(t.r[3])}" style="position:absolute;left:${t.x}px;top:${t.y}px;width:${t.w}px;height:${t.h}px;box-sizing:border-box;border:1px solid var(--card);border-radius:3px;background:${bg};color:${fg};display:flex;flex-direction:column;align-items:center;justify-content:center;overflow:hidden;cursor:pointer;line-height:1.15;text-align:center">`
-        + (nm ? `<span style="font-size:${fs}px;font-weight:700;white-space:nowrap;max-width:100%;overflow:hidden;text-overflow:ellipsis;padding:0 2px">${esc(t.r[3])}</span>` : '')
-        + (pc ? `<span style="font-size:${Math.max(9, fs - 2)}px;font-weight:600">${f(v)}</span>` : '') + '</div>';
-    });
-    h += '</div>';
-  });
+function hmVal(t, m = HM.m, p = HM.p) {
+  if (m === 'rs') return t.rs;
+  if (m === 'f') return t.f ? t.f[p] : null;
+  return p === 0 && HLIVE && HLIVE.t && HLIVE.t[t.k] != null ? HLIVE.t[t.k] : t.r[p];
+}
+const hmFmt = (v, m = HM.m) => v == null ? '-' : m === 'rs' ? 'RS ' + Math.round(v) : m === 'f' ? (v > 0 ? '+' : v < 0 ? '−' : '') + (Math.abs(v) >= 10000 ? (Math.abs(v) / 10000).toFixed(1) + '조' : Math.round(Math.abs(v)).toLocaleString('ko-KR') + '억') : (v > 0 ? '+' : '') + v.toFixed(2) + '%';
+function hmCol(v, mx) {                    // [바탕, 글자]
+  if (v == null) return ['var(--chip)', 'var(--ink3)'];
+  if (HM.m === 'rs') { const t = Math.max(0, Math.min(1, (v - 50) / 45)); return [`rgba(18,154,92,${0.15 + 0.75 * t})`, t > 0.45 ? '#fff' : 'var(--ink)']; }
+  const sc = HM.m === 'f' ? mx || 1 : [3, 8, 15][HM.p], t = Math.min(1, Math.abs(v) / sc), a = 0.18 + 0.72 * t;
+  return [v >= 0 ? `rgba(229,57,69,${a})` : `rgba(37,99,235,${a})`, a > 0.5 ? '#fff' : 'var(--ink)'];
+}
+function hmCard() {                        // 12-03 섹터 히트맵: 섹터 ETF 한 칸 · 지표(등락률/평균 RS/외인·기관) · 기간 · 히트맵/랭킹 · 누르면 구성종목
+  const el = document.getElementById('hmcard'), H = TD.mkt && TD.mkt.heat; if (!el || !H || !H.themes) return;
+  const T = H.themes, vals = T.map(t => hmVal(t)).filter(v => v != null), mx = Math.max(1, ...vals.map(Math.abs));
+  const up = HM.m === 'rs' ? null : vals.filter(v => v > 0).length, dn = HM.m === 'rs' ? null : vals.filter(v => v < 0).length;
+  const top = T.slice().sort((a, b) => (hmVal(b) ?? -1e12) - (hmVal(a) ?? -1e12))[0];
+  const seg = (k, opts) => `<div class="seg" style="margin:0;display:inline-flex;width:auto">${opts.map(([v, t]) => `<button data-hm-${k}="${v}" class="${String(HM[k]) === String(v) ? 'on' : ''}" style="padding:6px 10px">${t}</button>`).join('')}</div>`;
+  let h = `<div style="display:flex;justify-content:space-between;align-items:baseline"><b style="font-size:15px">섹터 히트맵</b><span class="small">${esc((H.date || '').slice(5))}${HM.p === 0 && HLIVE && HLIVE.ts && mktOpen() ? ' · ' + esc(HLIVE.ts) : ''}</span></div>
+    <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-top:10px">${seg('p', [[0, '당일'], [1, '5일'], [2, '20일']])}${seg('v', [['map', '히트맵'], ['rank', '랭킹']])}</div>
+    <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-top:8px"><div class="chips">${[['r', '등락률'], ['rs', '평균 RS'], ['f', '외인·기관']].map(([k, t]) => `<button class="chip ${HM.m === k ? 'on' : ''}" data-hm-m="${k}">${t}</button>`).join('')}</div>${HM.v === 'map' ? seg('s', [['cap', '시총'], ['n', '종목수']]) : ''}</div>
+    <div style="display:flex;justify-content:space-between;align-items:center;margin-top:10px;padding:10px 12px;border:1px solid var(--line);border-radius:12px;font-size:13px;font-weight:700">
+      <span>${up == null ? `${T.length}개 섹터` : `<span style="color:var(--up)">상승 ${up}</span> · <span style="color:var(--down)">하락 ${dn}</span>`}</span>
+      ${top ? `<span style="color:${HM.m === 'rs' ? 'var(--good)' : (hmVal(top) || 0) >= 0 ? 'var(--up)' : 'var(--down)'}">주도 ${esc(top.k)} ${hmFmt(hmVal(top))}</span>` : ''}</div>`;
+  if (HM.v === 'map') h += `<div id="hmbox" style="position:relative;height:440px;margin-top:10px"></div>`;
+  else {
+    const R = T.slice().sort((a, b) => (hmVal(b) ?? -1e12) - (hmVal(a) ?? -1e12));
+    h += '<div style="margin-top:6px">' + R.map((t, i) => { const v = hmVal(t), c = HM.m === 'rs' ? 'var(--good)' : (v || 0) >= 0 ? 'var(--up)' : 'var(--down)';
+      return `<div data-hmt="${esc(t.k)}" style="display:grid;grid-template-columns:22px 1fr auto;gap:10px;align-items:center;padding:10px 0;border-top:1px solid var(--line2);cursor:pointer">
+        <b style="color:var(--ink3);font-size:13px">${i + 1}</b>
+        <div style="min-width:0"><div style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis"><b style="font-size:14.5px">${esc(t.k)}</b> <span class="small">대장 ${esc(t.lead[1])}</span></div>
+          <div style="height:6px;border-radius:3px;background:var(--chip);margin-top:6px"><div style="height:6px;border-radius:3px;width:${v == null ? 0 : Math.max(3, Math.abs(v) / (HM.m === 'rs' ? 99 : mx) * 100)}%;background:${c}"></div></div></div>
+        <div style="text-align:right"><b style="font-size:14.5px;color:${c}">${hmFmt(v)}</b><div class="small">${HM.m === 'rs' ? hmFmt(t.r[HM.p], 'r') : 'RS ' + (t.rs ?? '-')}</div></div></div>`; }).join('') + '</div>';
+  }
+  if (HM.v === 'map') h += `<div style="display:flex;align-items:center;gap:8px;margin-top:10px;font-size:11.5px;font-weight:700;color:var(--ink3)"><span>${HM.m === 'rs' ? 'RS 50' : HM.m === 'f' ? '순매도' : '−' + [3, 8, 15][HM.p] + '%'}</span><div style="flex:1;display:flex;gap:2px">${(HM.m === 'rs' ? [50, 61, 72, 83, 95] : [-1, -.6, -.25, .25, .6, 1].map(x => x * (HM.m === 'f' ? mx : [3, 8, 15][HM.p]))).map(v => `<i style="flex:1;height:8px;border-radius:2px;background:${hmCol(v, mx)[0]}"></i>`).join('')}</div><span>${HM.m === 'rs' ? 'RS 95+' : HM.m === 'f' ? '순매수' : '+' + [3, 8, 15][HM.p] + '%'}</span></div>`;
   el.innerHTML = h;
-  el.querySelectorAll('[data-hm]').forEach(b => b.onclick = () => openDetail([{code: b.dataset.hm, name: b.dataset.hn}], 0, '히트맵'));
+  el.querySelectorAll('[data-hm-p],[data-hm-v],[data-hm-s],[data-hm-m]').forEach(b => b.onclick = () => { for (const k of ['p', 'v', 's', 'm']) { const v = b.dataset['hm' + k.toUpperCase()]; if (v != null) HM[k] = k === 'p' ? +v : v; } LS.set('hm2', HM); hmCard(); });
+  const box = document.getElementById('hmbox');
+  if (box) {
+    const W = box.clientWidth, HH = box.clientHeight, G = 3;
+    box.innerHTML = sqz(T.map(t => ({t, v: HM.s === 'n' ? t.n : Math.sqrt(Math.max(1, t.cap || 1))})), 0, 0, W, HH).map(b => {
+      const t = b.t, v = hmVal(t), [bg, fg] = hmCol(v, mx), w = b.w - G, hh = b.h - G, big = Math.max(13, Math.min(26, Math.sqrt(w * hh) / 6.5));
+      const badge = HM.m === 'rs' ? hmFmt(t.r[HM.p], 'r') : 'RS ' + (t.rs ?? '-');
+      return `<div data-hmt="${esc(t.k)}" style="position:absolute;left:${b.x}px;top:${b.y}px;width:${w}px;height:${hh}px;border-radius:10px;background:${bg};color:${fg};padding:${hh > 70 ? 10 : 6}px;overflow:hidden;cursor:pointer;display:flex;flex-direction:column;justify-content:space-between">
+        <div style="display:flex;justify-content:space-between;gap:4px;align-items:flex-start"><b style="font-size:${w > 110 ? 13.5 : 11.5}px;line-height:1.2;word-break:keep-all">${esc(t.k)}</b>${w > 120 && hh > 60 ? `<em style="font-style:normal;flex:none;font-size:10.5px;font-weight:800;padding:2px 6px;border-radius:6px;background:rgba(0,0,0,.18)">${badge}</em>` : ''}</div>
+        ${hh > 44 ? `<b style="font-size:${big}px;letter-spacing:-.02em">${hmFmt(v)}</b>` : ''}
+        ${hh > 110 && w > 120 ? `<div style="display:flex;justify-content:space-between;align-items:center;gap:4px;font-size:11px;font-weight:700"><span style="padding:2px 8px;border-radius:999px;background:rgba(0,0,0,.22);white-space:nowrap;overflow:hidden;text-overflow:ellipsis">대장 ${esc(t.lead[1])}</span><span style="opacity:.85;flex:none">${t.n}종목</span></div>` : ''}</div>`; }).join('');
+  }
+  el.querySelectorAll('[data-hmt]').forEach(b => b.onclick = () => hmSheet(T.find(t => t.k === b.dataset.hmt)));
+}
+function hmSheet(t) {
+  if (!t) return;
+  const P = HM.p, pv = r => P === 0 && HLIVE && HLIVE.q && HLIVE.q[r[0]] != null ? HLIVE.q[r[0]] : r[4 + P];
+  const M = t.mem.slice().sort((a, b) => (b[2] || 0) - (a[2] || 0)), tv = hmVal(t, 'r'), tf = t.f ? t.f[P] : null;
+  sheet(`<div style="display:flex;justify-content:space-between;align-items:flex-start;gap:10px"><div><b style="font-size:18px">${esc(t.k)}</b> <em style="font-style:normal;font-size:11.5px;font-weight:700;padding:2px 7px;border-radius:6px;color:var(--good);background:var(--goodbg)">평균 RS ${t.rs ?? '-'}</em>
+      <div class="small" style="margin-top:4px">${t.n}종목 · ${['당일', '5일', '20일'][P]}</div></div>
+    <div style="text-align:right"><b style="font-size:20px;color:${(tv || 0) >= 0 ? 'var(--up)' : 'var(--down)'}">${hmFmt(tv, 'r')}</b>${tf == null ? '' : `<div style="font-size:12.5px;font-weight:700;color:${tf >= 0 ? 'var(--up)' : 'var(--down)'}">외인·기관 ${hmFmt(tf, 'f')}</div>`}</div></div>
+    <div style="margin-top:8px">${M.map(r => { const v = pv(r), f = r[7 + P];
+      return `<div class="row" data-hmc="${r[0]}">${rsBox(r[2])}<div class="nm"><b>${esc(r[1])}${r[0] === t.lead[0] ? ' <em style="font-style:normal;font-size:10.5px;font-weight:800;padding:1px 6px;border-radius:6px;color:#fff;background:var(--up)">대장</em>' : ''}</b>
+        <div class="meta"><span>${fmt(r[3])}${f == null ? '' : ` · 외인·기관 <span style="font-weight:700;color:${f >= 0 ? 'var(--up)' : 'var(--down)'}">${hmFmt(f, 'f')}</span>`}</span></div></div>
+        <div class="pf"><b style="color:${(v || 0) >= 0 ? 'var(--up)' : 'var(--down)'}">${v == null ? '-' : pct(v / 100)}</b></div></div>`; }).join('')}</div>`);
+  const list = M.map(r => ({code: r[0], name: r[1]}));
+  document.querySelectorAll('.sheet [data-hmc]').forEach(b => b.onclick = () => { closeSheet(); openDetail(list, list.findIndex(x => x.code === b.dataset.hmc), t.k); });
 }
 function fsDraw() {
   const el = document.getElementById('fsbox'); if (!el || !FS) return;
@@ -1568,6 +1654,10 @@ function eqBadge(it, max = 2) {           // 경고 → 코드33 → 서프라�
   if (e.acc && !e.c33) out.push(BDG('가속', '--good', '--goodbg'));
   if (it.rs != null && it.rs < 70) out.push(BDG('후발', '--ink3', '--chip'));
   return out.filter(Boolean).slice(0, max).join('');
+}
+function spark(a) {            // 12-03 종목 행 20일 미니 차트
+  if (!a || a.length < 5) return ''; const mn = Math.min(...a), mx = Math.max(...a), W = 52, H = 22, up = a[a.length - 1] >= a[0];
+  return `<svg width="${W}" height="${H}" style="flex:none" viewBox="0 0 ${W} ${H}"><polyline fill="none" stroke="${up ? 'var(--up)' : 'var(--down)'}" stroke-width="1.6" stroke-linejoin="round" points="${a.map((v, i) => (i / (a.length - 1) * W).toFixed(1) + ',' + (mx > mn ? H - 2 - (v - mn) / (mx - mn) * (H - 4) : H / 2).toFixed(1)).join(' ')}"/></svg>`;
 }
 const bdgLine = it => { const h = (it.tags || []).map(t => `<em>${esc(t)}</em>`).join('') + earnBadge(it.code) + eqBadge(it, 9); return h ? `<div class="bdg">${h}</div>` : ''; };   // 12-02 배지는 셋째 줄 (넘치면 다음 줄)
 const gp = v => v === '흑전' ? '흑전' : pct(v, 0);
