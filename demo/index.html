@@ -420,7 +420,7 @@ function vMarket() {
 `);
   }
   h += macroBar();
-  if (M.heat && M.heat.rows && M.heat.rows.length) h += card('시장 히트맵', '', `<div class="chips" style="margin-top:10px">${[['d', '오늘'], ['m', '1개월'], ['y', '올해']].map(([k, t]) => `<button class="chip ${HMP === k ? 'on' : ''}" data-hmp="${k}">${t}</button>`).join('')}</div><div id="hmbox" style="margin-top:10px">${heatHTML(M.heat)}</div>`);
+  if (M.heat && M.heat.rows && M.heat.rows.length) h += card('시장 히트맵', '', `<div class="chips" style="margin-top:10px">${[['d', '오늘'], ['m', '1개월'], ['y', '올해']].map(([k, t]) => `<button class="chip ${HMP === k ? 'on' : ''}" data-hmp="${k}">${t}</button>`).join('')}</div><div id="hmbox" style="margin-top:10px;position:relative;height:560px;border-radius:12px;overflow:hidden"></div>`);
   if (PCX()) h += card('투자자 점수', '<span id="fshd"></span>', '<div id="fsbox" style="margin-top:8px"><p class="empty">불러오는 중...</p></div>');
   if (M.fg && M.fg.length) {
     const f = M.fg[M.fg.length - 1][1], lab = f <= 25 ? '극단적 공포' : f <= 45 ? '공포' : f <= 55 ? '중립' : f <= 75 ? '탐욕' : '극단적 탐욕';
@@ -465,8 +465,9 @@ function vMarket() {
   if (MACRO && MACRO.items) h += card('시장 지표', '', `<div class="mtiles" style="margin-top:10px">${MACRO.items.map(x => `<div class="mtile" data-mk="${esc(x.key)}"><div class="small">${esc(x.name)}</div><b>${x.rate ? x.close.toFixed(2) + '%' : x.close.toLocaleString('ko-KR', {maximumFractionDigits: x.close < 100 ? 2 : 0})}</b></div>`).join('')}</div>`);
   page(h + '<div style="height:16px"></div>');
   todo.forEach(f => f());
+  heatDraw();
   if (PCX()) { if (FR) frDraw(); if (FS) fsDraw(); if (!FR || Date.now() - FRT > 60000) frLoad(); }
-  document.querySelectorAll('[data-hmp]').forEach(b => b.onclick = () => { HMP = b.dataset.hmp; LS.set('hm_p', HMP); document.querySelectorAll('[data-hmp]').forEach(x => x.classList.toggle('on', x === b)); const el = document.getElementById('hmbox'); if (el) el.innerHTML = heatHTML(TD.mkt.heat); });
+  document.querySelectorAll('[data-hmp]').forEach(b => b.onclick = () => { HMP = b.dataset.hmp; LS.set('hm_p', HMP); document.querySelectorAll('[data-hmp]').forEach(x => x.classList.toggle('on', x === b)); heatDraw(); });
   document.querySelectorAll('[data-mk]').forEach(b => b.onclick = () => openIndex(b.dataset.mk, 'macro/' + b.dataset.mk + '.json'));
   document.querySelectorAll('[data-ch]').forEach(b => b.onclick = () => { const c = CHS[b.dataset.ch]; if (!c) return;
     const K = (GR || []).filter(r => r[1] != null).map(r => [r[0], r[1]]), kOn = LS.get('psy_k', true);
@@ -1281,8 +1282,7 @@ function frLoad() {
   FRT = Date.now();
   apiGet('/api/mflow').then(j => { MF = j; frDraw(); }).catch(() => {});
   apiGet('/api/fscore?mk=' + FSM).then(j => { FS = j; fsDraw(); }).catch(() => {});
-  { const H = TD.mkt && TD.mkt.heat, cs = H ? H.rows.map(r => r[2]).filter(Boolean) : [];
-    if (cs.length && mktOpen()) apiGet('/api/live?codes=' + cs.join(',')).then(j => { HLIVE = j.q || null; const el = document.getElementById('hmbox'); if (el) el.innerHTML = heatHTML(H); }).catch(() => {}); }
+  if (TD.mkt && TD.mkt.heat && mktOpen()) apiGet('/api/heatlive').then(j => { HLIVE = j.q || null; heatDraw(); }).catch(() => {});
   apiGet('/api/flowrank').then(j => { FR = j; const el = document.getElementById('frbox'); if (el) frDraw(); }).catch(e => { const el = document.getElementById('frbox'); if (el) el.innerHTML = `<p class="empty">${esc(e.message === 'NOAPI' ? 'PC 연결 안 됨' : e.message)}</p>`; });
 }
 // ── 12-02 시장 히트맵 (섹터 ETF → 영웅문 큰 틀 12, 표시용) · 투자자 점수 (같은 시각 최근 20거래일 대비 백분위 −100~+100)
@@ -1293,18 +1293,43 @@ function hcol(v) {
   const sc = {d: 3, m: 15, y: 50}[HMP], t = Math.min(1, Math.abs(v) / sc), a = 0.12 + 0.78 * t;
   return [v >= 0 ? `rgba(229,57,69,${a})` : `rgba(37,99,235,${a})`, a > 0.55 ? '#fff' : 'var(--ink)'];
 }
-function heatHTML(H) {
-  if (!H || !H.rows) return '';
-  const j = {d: 3, m: 4, y: 5}[HMP], val = r => HMP === 'd' && HLIVE && r[2] && HLIVE[r[2]] ? HLIVE[r[2]][1] : r[j];
+function sqz(items, x, y, w, h) {          // squarified treemap: items [{v, ...}] → [{...item, x, y, w, h}]
+  const out = [], tot = items.reduce((a, b) => a + b.v, 0); if (!tot || w <= 0 || h <= 0) return out;
+  let rest = items.slice().sort((a, b) => b.v - a.v).map(it => Object.assign({}, it, {_a: it.v / tot * w * h}));
+  const worst = (row, s) => { const sum = row.reduce((a, b) => a + b._a, 0), mx = Math.max(...row.map(r => r._a)), mn = Math.min(...row.map(r => r._a)); return Math.max(s * s * mx / (sum * sum), sum * sum / (s * s * mn)); };
+  while (rest.length) {
+    const sd = Math.min(w, h); let row = [rest[0]], i = 1;
+    while (i < rest.length && worst(row.concat(rest[i]), sd) <= worst(row, sd)) { row.push(rest[i]); i++; }
+    rest = rest.slice(i); const sum = row.reduce((a, b) => a + b._a, 0);
+    if (w >= h) { const cw = sum / h; let yy = y; row.forEach(r => { const rh = r._a / cw; out.push(Object.assign(r, {x, y: yy, w: cw, h: rh})); yy += rh; }); x += cw; w -= cw; }
+    else { const rh = sum / w; let xx = x; row.forEach(r => { const cw = r._a / rh; out.push(Object.assign(r, {x: xx, y, w: cw, h: rh})); xx += cw; }); y += rh; h -= rh; }
+  }
+  return out;
+}
+function heatDraw() {                      // 12-02 B안: 큰 틀 상자(시총 합) 안에 종목 칸(시총), 색 = 등락
+  const el = document.getElementById('hmbox'), H = TD.mkt && TD.mkt.heat; if (!el || !H || !H.rows) return;
+  const W = el.clientWidth, HH = el.clientHeight, j = {d: 5, m: 6, y: 7}[HMP];
+  const val = r => HMP === 'd' && HLIVE && HLIVE[r[2]] != null ? HLIVE[r[2]] : r[j];
+  const caps = H.rows.map(r => r[4]).filter(Boolean).sort((a, b) => a - b), med = caps.length ? caps[caps.length >> 1] : 1;
   const G = {}; H.rows.forEach(r => (G[r[0]] = G[r[0]] || []).push(r));
-  const avg = a => { const v = a.map(val).filter(x => x != null); return v.length ? v.reduce((s, x) => s + x, 0) / v.length : null; };
-  const gs = Object.entries(G).sort((a, b) => (avg(b[1]) ?? -1e9) - (avg(a[1]) ?? -1e9));
-  const f = v => v == null ? '-' : (v > 0 ? '+' : '') + v.toFixed(HMP === 'd' ? 2 : 1) + '%';
-  return `<div style="display:flex;flex-wrap:wrap;gap:6px">${gs.map(([g, a]) => { const m = avg(a);
-    return `<div style="flex:${a.length} 1 ${a.length > 2 ? 100 : 46}%;min-width:46%;border:1px solid var(--line);border-radius:12px;padding:8px">
-      <div style="display:flex;justify-content:space-between;font-size:13px;font-weight:700"><span>${esc(g)}</span><span style="color:${m == null ? 'var(--ink3)' : m >= 0 ? 'var(--up)' : 'var(--down)'}">${f(m)}</span></div>
-      <div style="display:flex;flex-wrap:wrap;gap:4px;margin-top:6px">${a.slice().sort((x, y) => (val(y) ?? -1e9) - (val(x) ?? -1e9)).map(r => { const v = val(r), [bg, fg] = hcol(v);
-        return `<div style="flex:1 1 72px;min-height:48px;border-radius:8px;background:${bg};color:${fg};padding:6px;display:flex;flex-direction:column;justify-content:center;align-items:center;text-align:center"><span style="font-size:11.5px;font-weight:700;line-height:1.2;word-break:keep-all">${esc(r[1])}</span><b style="font-size:13px">${f(v)}</b></div>`; }).join('')}</div></div>`; }).join('')}</div>`;
+  const f = v => v == null ? '' : (v > 0 ? '+' : '') + v.toFixed(Math.abs(v) >= 10 ? 0 : HMP === 'd' ? 2 : 1) + '%';
+  const groups = sqz(Object.entries(G).map(([g, a]) => ({g, a, v: a.reduce((s, r) => s + (r[4] || med), 0)})), 0, 0, W, HH);
+  let h = '';
+  groups.forEach(G0 => {
+    const cw = G0.a.reduce((s, r) => s + (val(r) != null ? (r[4] || med) : 0), 0), m = cw ? G0.a.reduce((s, r) => s + (val(r) != null ? val(r) * (r[4] || med) : 0), 0) / cw : null;
+    const lb = G0.h > 40 && G0.w > 50 ? 18 : 0;
+    h += `<div style="position:absolute;left:${G0.x}px;top:${G0.y}px;width:${G0.w}px;height:${G0.h}px;box-sizing:border-box;border:1px solid var(--card);background:var(--chip);overflow:hidden">`
+      + (lb ? `<div style="height:18px;padding:0 4px;display:flex;justify-content:space-between;align-items:center;font-size:11px;font-weight:700;white-space:nowrap;overflow:hidden"><span>${esc(G0.g)}</span><span style="color:${m == null ? 'var(--ink3)' : m >= 0 ? 'var(--up)' : 'var(--down)'}">${f(m)}</span></div>` : '');
+    sqz(G0.a.map(r => ({r, v: r[4] || med})), 0, lb, G0.w - 2, G0.h - 2 - lb).forEach(t => {
+      const v = val(t.r), [bg, fg] = hcol(v), fs = Math.max(9, Math.min(16, Math.sqrt(t.w * t.h) / 5)), nm = t.w > 30 && t.h > 20, pc = t.h > 30 && t.w > 30;
+      h += `<div data-hm="${t.r[2]}" data-hn="${esc(t.r[3])}" style="position:absolute;left:${t.x}px;top:${t.y}px;width:${t.w}px;height:${t.h}px;box-sizing:border-box;border:1px solid var(--card);border-radius:3px;background:${bg};color:${fg};display:flex;flex-direction:column;align-items:center;justify-content:center;overflow:hidden;cursor:pointer;line-height:1.15;text-align:center">`
+        + (nm ? `<span style="font-size:${fs}px;font-weight:700;white-space:nowrap;max-width:100%;overflow:hidden;text-overflow:ellipsis;padding:0 2px">${esc(t.r[3])}</span>` : '')
+        + (pc ? `<span style="font-size:${Math.max(9, fs - 2)}px;font-weight:600">${f(v)}</span>` : '') + '</div>';
+    });
+    h += '</div>';
+  });
+  el.innerHTML = h;
+  el.querySelectorAll('[data-hm]').forEach(b => b.onclick = () => openDetail([{code: b.dataset.hm, name: b.dataset.hn}], 0, '히트맵'));
 }
 function fsDraw() {
   const el = document.getElementById('fsbox'); if (!el || !FS) return;
