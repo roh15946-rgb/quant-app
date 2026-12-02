@@ -1419,9 +1419,18 @@ const HM_GRP = {'2차전지산업': '2차전지', '2차전지테마': '2차전�
 const HM_NM = {'코스피고배당': '고배당', '200 중공업': '중공업', '200 생활소비재': '생활소비재', 'AI전력핵심설비': '전력설비', '조선TOP3플러스': '조선', '중국소비테마': '중국소비', 'Fn K-푸드': 'K푸드',
   '게임산업': '게임', '미디어&엔터테인먼트': '엔터', '네트워크인프라': '네트워크', '소프트웨어': 'SW', 'AI반도체핵심공정': 'AI반도체', '반도체전공정': '전공정', '반도체후공정': '후공정', '지주회사': '지주', 'K콘텐츠': '콘텐츠', '우주항공': '우주항공'};
 const hmName = k => HM_GRP[k] || HM_NM[k] || k.replace(/^(200|Fn|K-)\s?/, '').replace(/(TOP\d+|플러스|액티브|테마)$/g, '');
-function hmThemes(A) {
-  const G = {}; A.forEach(t => { const g = hmName(t.k); if (!G[g] || (t.cap || 0) > (G[g].cap || 0)) G[g] = Object.assign({}, t, {nm: g}); });
-  return Object.values(G);
+function hmThemes(A) {                     // 같은 이름 묶음: 대표(시총 큰 ETF)의 등락 · 구성종목은 합침
+  const G = {}; A.forEach(t => (G[hmName(t.k)] = G[hmName(t.k)] || []).push(t));
+  return Object.entries(G).map(([g, a]) => {
+    const rep = a.slice().sort((x, y) => (y.cap || 0) - (x.cap || 0))[0]; if (a.length === 1) return Object.assign({}, rep, {nm: g});
+    const seen = new Set(), mem = [], co = [];
+    a.forEach(t => (t.mem || []).forEach(r => { if (!seen.has(r[0])) { seen.add(r[0]); mem.push(r); } }));
+    a.forEach(t => (t.co || []).forEach(r => { if (!seen.has(r[0]) && !co.some(x => x[0] === r[0])) co.push(r); }));
+    const rv = mem.map(r => r[2]).filter(v => v != null), lead = mem.slice().sort((x, y) => (y[2] || 0) - (x[2] || 0))[0];
+    const fs = [0, 1, 2].map(j => mem.some(r => r[7 + j] != null) ? mem.reduce((s2, r) => s2 + (r[7 + j] || 0), 0) : null);
+    return Object.assign({}, rep, {nm: g, mem, co, n: mem.length, cap: mem.reduce((s2, r) => s2 + (r[10] || 0), 0), rs: rv.length ? Math.round(rv.reduce((x, y) => x + y, 0) / rv.length) : rep.rs,
+      lead: lead ? [lead[0], lead[1]] : rep.lead, f: fs, est: a.some(t => t.est)});
+  });
 }
 function fitPx(txt, w, base, min = 9) {      // 글자 수로 칸 폭에 맞는 크기 (한글 1em · 영숫자 0.6em)
   const em = [...String(txt)].reduce((a, ch) => a + (/[가-힣]/.test(ch) ? 1 : 0.62), 0);
@@ -1471,14 +1480,17 @@ function hmSheet(t) {
   if (!t) return;
   const P = HM.p, pv = r => P === 0 && HLIVE && HLIVE.q && HLIVE.q[r[0]] != null ? HLIVE.q[r[0]] : r[4 + P];
   const M = t.mem.slice().sort((a, b) => (b[2] || 0) - (a[2] || 0)), tv = hmVal(t, 'r'), tf = t.f ? t.f[P] : null;
-  sheet(`<div style="display:flex;justify-content:space-between;align-items:flex-start;gap:10px"><div><b style="font-size:18px">${esc(t.nm || t.k)}</b> <em style="font-style:normal;font-size:11.5px;font-weight:700;padding:2px 7px;border-radius:6px;color:var(--good);background:var(--goodbg)">평균 RS ${t.rs ?? '-'}</em>
+  sheet(`<div style="display:flex;justify-content:space-between;align-items:flex-start;gap:10px"><div><b style="font-size:18px">${esc(t.nm || t.k)}</b> <em style="font-style:normal;font-size:11.5px;font-weight:700;padding:2px 7px;border-radius:6px;color:var(--good);background:var(--goodbg)">평균 RS ${t.rs ?? '-'}</em>${t.est ? ' <em style="font-style:normal;font-size:11.5px;font-weight:700;padding:2px 7px;border-radius:6px;color:var(--ink2);background:var(--chip)">추정</em>' : ''}
       <div class="small" style="margin-top:4px">${t.n}종목 · ${['당일', '5일', '20일'][P]}</div></div>
     <div style="text-align:right"><b style="font-size:20px;color:${(tv || 0) >= 0 ? 'var(--up)' : 'var(--down)'}">${hmFmt(tv, 'r')}</b>${tf == null ? '' : `<div style="font-size:12.5px;font-weight:700;color:${tf >= 0 ? 'var(--up)' : 'var(--down)'}">외인·기관 ${hmFmt(tf, 'f')}</div>`}</div></div>
     <div style="margin-top:8px">${M.map(r => { const v = pv(r), f = r[7 + P];
       return `<div class="row" data-hmc="${r[0]}">${rsBox(r[2])}<div class="nm"><b>${esc(r[1])}${r[0] === t.lead[0] ? ' <em style="font-style:normal;font-size:10.5px;font-weight:800;padding:1px 6px;border-radius:6px;color:#fff;background:var(--up)">대장</em>' : ''}</b>
         <div class="meta"><span>${fmt(r[3])}${f == null ? '' : ` · 외인·기관 <span style="font-weight:700;color:${f >= 0 ? 'var(--up)' : 'var(--down)'}">${hmFmt(f, 'f')}</span>`}</span></div></div>
-        <div class="pf"><b style="color:${(v || 0) >= 0 ? 'var(--up)' : 'var(--down)'}">${v == null ? '-' : pct(v / 100)}</b></div></div>`; }).join('')}</div>`);
-  const list = M.map(r => ({code: r[0], name: r[1]}));
+        <div class="pf"><b style="color:${(v || 0) >= 0 ? 'var(--up)' : 'var(--down)'}">${v == null ? '-' : pct(v / 100)}</b></div></div>`; }).join('')}</div>`
+    + ((t.co || []).length ? `<div style="font-size:13px;font-weight:700;color:var(--ink2);margin:16px 0 2px">동행 · 다른 섹터</div>` + t.co.map(r => { const v = pv(r);
+      return `<div class="row" data-hmc="${r[0]}">${rsBox(r[2])}<div class="nm"><b>${esc(r[1])}</b><div class="meta"><span>${esc(hmName(r[10] || ''))} 소속 · 상관 ${r[11] == null ? '-' : r[11].toFixed(2)}</span></div></div>
+        <div class="pf"><b style="color:${(v || 0) >= 0 ? 'var(--up)' : 'var(--down)'}">${v == null ? '-' : pct(v / 100)}</b></div></div>`; }).join('') : ''));
+  const list = M.concat(t.co || []).map(r => ({code: r[0], name: r[1]}));
   document.querySelectorAll('.sheet [data-hmc]').forEach(b => b.onclick = () => { closeSheet(); openDetail(list, list.findIndex(x => x.code === b.dataset.hmc), t.k); });
 }
 function fsDraw() {
