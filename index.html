@@ -521,6 +521,8 @@ function vMarket() {
   hmCard();
   document.querySelectorAll('#page [data-ix]').forEach(b => b.onclick = () => openIndex(b.dataset.ix));
   if (PCX()) { if (FR) frDraw(); if (FS) fsDraw(); if (!FR || Date.now() - FRT > 60000) frLoad(); }
+  if (PCX() && M.heat && mktOpen() && Date.now() - HLT > 55000) { HLT = Date.now();       // 12-03 당일 = PC 현재가 (1분마다)
+    apiGet('/api/heatlive').then(j => { HLIVE = j && j.t && Object.keys(j.t).length ? j : null; HLERR = HLIVE ? '' : '현재가 없음'; hmCard(); }).catch(e => { HLERR = 'PC 연결 안 됨'; hmCard(); }); }
   document.querySelectorAll('[data-flp]').forEach(b => b.onclick = () => { LS.set('flp', b.dataset.flp); vMarket(); });
 
   document.querySelectorAll('[data-mk]').forEach(b => b.onclick = () => openIndex(b.dataset.mk, 'macro/' + b.dataset.mk + '.json'));
@@ -1383,10 +1385,10 @@ function frLoad() {
   FRT = Date.now();
   apiGet('/api/mflow').then(j => { MF = j; frDraw(); }).catch(() => {});
   apiGet('/api/fscore?mk=' + FSM).then(j => { FS = j; fsDraw(); }).catch(() => {});
-  if (TD.mkt && TD.mkt.heat && mktOpen()) apiGet('/api/heatlive').then(j => { HLIVE = j || null; hmCard(); }).catch(() => {});
   apiGet('/api/flowrank').then(j => { FR = j; const el = document.getElementById('frbox'); if (el) frDraw(); }).catch(e => { const el = document.getElementById('frbox'); if (el) el.innerHTML = `<p class="empty">${esc(e.message === 'NOAPI' ? 'PC 연결 안 됨' : e.message)}</p>`; });
 }
 // ── 12-02 시장 히트맵 (섹터 ETF → 영웅문 큰 틀 12, 표시용) · 투자자 점수 (같은 시각 최근 20거래일 대비 백분위 −100~+100)
+let HLT = 0, HLERR = '';
 let HM = Object.assign({p: 0, m: 'r', v: 'map', s: 'cap'}, LS.get('hm2', {})), HLIVE = null, FS = null, FSM = 'kospi', FSO = null;
 function mktOpen() { const d = new Date(Date.now() + 9 * 3600e3), w = d.getUTCDay(), m = d.getUTCHours() * 100 + d.getUTCMinutes(); return w > 0 && w < 6 && m >= 900 && m <= 1535; }
 function sqz(items, x, y, w, h) {          // squarified treemap: items [{v, ...}] → [{...item, x, y, w, h}]
@@ -1443,7 +1445,7 @@ function hmCard() {                        // 12-03 섹터 히트맵: 섹터 ETF
   const up = HM.m === 'rs' ? null : vals.filter(v => v > 0).length, dn = HM.m === 'rs' ? null : vals.filter(v => v < 0).length;
   const top = T.slice().sort((a, b) => (hmVal(b) ?? -1e12) - (hmVal(a) ?? -1e12))[0];
   const seg = (k, opts) => `<div class="seg" style="margin:0;display:inline-flex;width:auto">${opts.map(([v, t]) => `<button data-hm-${k}="${v}" class="${String(HM[k]) === String(v) ? 'on' : ''}" style="padding:6px 10px">${t}</button>`).join('')}</div>`;
-  let h = `<div style="display:flex;justify-content:space-between;align-items:baseline"><b style="font-size:15px">섹터 히트맵</b><span class="small">${esc((H.date || '').slice(5))}${HM.p === 0 && HLIVE && HLIVE.ts && mktOpen() ? ' · ' + esc(HLIVE.ts) : ''}</span></div>
+  let h = `<div style="display:flex;justify-content:space-between;align-items:baseline"><b style="font-size:15px">섹터 히트맵</b><span class="small">${HM.p === 0 && HLIVE && HLIVE.ts && mktOpen() ? '장중 ' + esc(HLIVE.ts) : esc((H.date || '').slice(5)) + ' 종가' + (HM.p === 0 && mktOpen() && HLERR ? ' · ' + HLERR : '')}</span></div>
     <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-top:10px">${seg('p', [[0, '당일'], [1, '5일'], [2, '20일']])}${seg('v', [['map', '히트맵'], ['rank', '랭킹']])}</div>
     <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-top:8px"><div class="chips">${[['r', '등락률'], ['rs', '평균 RS'], ['f', '외인·기관']].map(([k, t]) => `<button class="chip ${HM.m === k ? 'on' : ''}" data-hm-m="${k}">${t}</button>`).join('')}</div>${HM.v === 'map' ? seg('s', [['cap', '시총'], ['n', '종목수']]) : ''}</div>
     <div style="display:flex;justify-content:space-between;align-items:center;margin-top:10px;padding:10px 12px;border:1px solid var(--line);border-radius:12px;font-size:13px;font-weight:700">
