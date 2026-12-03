@@ -148,8 +148,9 @@ async function load(path) {
   const j = await r.json(); if (!j.ct) return j;
   if (!KEY) throw new Error('LOCK');
   const key = await crypto.subtle.importKey('raw', b64(KEY), 'AES-GCM', false, ['decrypt']);
-  try { return JSON.parse(new TextDecoder().decode(await crypto.subtle.decrypt({name: 'AES-GCM', iv: b64(j.iv)}, key, b64(j.ct)))); }
+  let txt; try { txt = new TextDecoder().decode(await crypto.subtle.decrypt({name: 'AES-GCM', iv: b64(j.iv)}, key, b64(j.ct))); }
   catch (e) { throw new Error('BADKEY'); }
+  try { return JSON.parse(txt); } catch (e) { return JSON.parse(txt.replace(/\bNaN\b|-?\bInfinity\b/g, 'null')); }   // 12-03 파이썬 NaN 이 섞여도 열기 (열쇠 오류와 구분)
 }
 const errMsg = e => e.message === 'LOCK' ? "잠긴 자료입니다. 텔레그램의 '앱' 버튼으로 열어 주세요." :
   e.message === 'BADKEY' ? '열쇠가 맞지 않습니다. 텔레그램에서 /app 을 보내 새 버튼으로 열어 주세요.' : '자료를 불러오지 못했습니다 (' + esc(e.message) + ')';
