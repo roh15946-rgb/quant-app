@@ -563,7 +563,7 @@ function vHold() {
       if (r.cur <= r.stop) chk.push(['var(--down)', '손절가 도달 (평균 −8%)']);
       else if (r.cur < r.stop * 1.03) chk.push(['var(--down)', `손절가까지 ${pct(r.stop / r.cur - 1)}`]);
     }
-    if (r.ma10 && r.cur < r.ma10 && !r.index) chk.push(['var(--down)', '10일선 아래 → 매도 검토 (규칙)']);
+    if (r.ma20 && r.cur < r.ma20 && !r.index) chk.push(['var(--down)', '20일선 아래 → 매도 (규칙)']);
     if (r.ma20 && r.cur < r.ma20) chk.push(['#b07800', '20일선 아래']);
     if (r.take && r.cur >= r.take && !r.index) chk.push(['var(--up)', '+24% 도달 → 30% 익절 검토 (책 · 표시)']);
     if (r.index) chk.push(['var(--ink2)', '지수 ETF · 🟡 되면 전량 매도 (지수 규칙)']);
@@ -1622,9 +1622,9 @@ function viewGhost() {          // 앞으로의 모양 = 점선·반투명 (일�
     ls.setData(d); VSER.push({s: ls});
   });
   const at = k => gc[Math.max(0, Math.min(gc.length - 1, k - 1))];
-  // 11-30 매수·매도 타이밍 (우리 규칙: 손절 −8% · 1차 익절 +24%(30%) · 10일선 이탈 매도)
+  // 11-30 매수·매도 타이밍 (우리 규칙: 손절 −8% · 1차 익절 +24%(30%) · 20일선 이탈 매도, 12-15 변경)
   const gma = n => t => maAt(all, n, n0 + t);           // 앞으로 t번째 봉의 이평
-  const m50f = gma(50), m150f = gma(150), m10f = gma(10);
+  const m50f = gma(50), m150f = gma(150), m10f = gma(20);   // 12-15 매도선 20일선
   const ev = [];                                          // [봉 번호, 위/아래, 모양, 글, 색]
   const BUY = '#e0283a', SELL = '#2f6bff', NOTE = col;
   let buyT = null;
@@ -1641,7 +1641,7 @@ function viewGhost() {          // 앞으로의 모양 = 점선·반투명 (일�
     }
     const bp = at(buyT).close;
     const s10 = gc.findIndex((x, k) => k + 1 > buyT + 2 && m10f(k + 1) && x.close < m10f(k + 1));
-    if (s10 >= 0) ev.push([s10 + 1, 'aboveBar', 'arrowDown', '매도 10일선', SELL]);
+    if (s10 >= 0) ev.push([s10 + 1, 'aboveBar', 'arrowDown', '매도 20일선', SELL]);
     const tk = gc.findIndex((x, k) => k + 1 > buyT && x.high >= bp * 1.24);
     if (tk >= 0) ev.push([tk + 1, 'aboveBar', 'arrowDown', '익절 +24%', SELL]);
     [[bp, '매수가'], [bp * 0.92, '손절 −8%'], [bp * 1.24, '익절 +24%']].forEach(([price, title], k) =>
@@ -1652,7 +1652,7 @@ function viewGhost() {          // 앞으로의 모양 = 점선·반투명 (일�
     if (st < 0) st = pts[2][0] - 1;
     ev.push([st + 1, 'aboveBar', 'arrowDown', `매도 ${nm}`, SELL]);
     const s10 = gc.findIndex((x, k) => m10f(k + 1) && x.close < m10f(k + 1));
-    if (s10 >= 0 && s10 < st) ev.push([s10 + 1, 'aboveBar', 'arrowDown', '매도 10일선', SELL]);
+    if (s10 >= 0 && s10 < st) ev.push([s10 + 1, 'aboveBar', 'arrowDown', '매도 20일선', SELL]);
     ev.push([gc.length, 'belowBar', 'square', '매수 금지', NOTE]);
   }
   try { cs.setMarkers(ev.filter(e => e[0] >= 1).map(([k, pos, shape, text, color]) => ({time: at(k).time, position: pos, color, shape, text}))
