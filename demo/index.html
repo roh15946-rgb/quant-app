@@ -1250,7 +1250,7 @@ function buyCheck(code) {
     let h = `<b style="font-size:17px">${esc(d.name || code)} 매수 전 점검</b>` + (st ? ` <span style="font-weight:700;color:${SIGTX[st]}">· ${SIG[st][1]}</span>` : '');
     if ((d.bad || []).length) h += `<div class="warn" style="margin:10px 0 0">금지 규칙 ${d.bad.length}개 해당 — 사지 않는 것이 규칙</div>`;
     if (d.hold) h += `<div style="display:flex;gap:8px;margin-top:12px">${tile('평단', fmt(d.hold.avg), fmt(d.hold.qty) + '주')}${tile('수익률', d.hold.ret == null ? '-' : pct(d.hold.ret))}${tile('손절가', fmt(d.hold.stop), '평단 −8%')}</div>`;
-    else if (d.sizing) h += `<div style="display:flex;gap:8px;margin-top:12px">${tile('첫 매수', fmt(Math.round(d.sizing.amt / 1e4)) + '만', d.sizing.half ? '노랑: 절반' : '총자산 5%')}${tile('수량', fmt(d.sizing.qty) + '주', '실제 ' + fmt(Math.round(d.sizing.qty * d.sizing.px / 1e4)) + '만')}${tile('손절가', fmt(d.sizing.stop), '−8%')}</div>`
+    else if (d.sizing) h += `<div style="display:flex;gap:8px;margin-top:12px">${tile('첫 매수', fmt(Math.round(d.sizing.amt / 1e4)) + '만', d.sizing.half ? '노랑: 절반 5%' : '총자산 10%')}${tile('수량', fmt(d.sizing.qty) + '주', '실제 ' + fmt(Math.round(d.sizing.qty * d.sizing.px / 1e4)) + '만')}${tile('손절가', fmt(d.sizing.stop), '−8%')}</div>`
       + (d.sizing.amt ? (() => { const tot = d.sizing.amt / (d.sizing.half ? 0.025 : 0.05), loss = d.sizing.qty * d.sizing.px * 0.08 / tot * 100;
         return `<div style="display:flex;justify-content:space-between;align-items:center;margin-top:10px;padding-top:10px;border-top:1px solid var(--line2)"><span style="font-size:13px;color:var(--ink2)">손절 시 계좌</span><b style="font-size:14px;color:var(--down)">−${loss.toFixed(1)}%</b></div>`; })() : '');
     { const e = earnOf(code), t = kstToday(), n = e && e[0] >= t ? bizBetween(t, e[0]) : null;
