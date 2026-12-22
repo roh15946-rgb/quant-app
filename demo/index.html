@@ -778,7 +778,7 @@ function bindHead() {
 function go(d) { if (D.list.length < 2) return; D.i = (D.i + d + D.list.length) % D.list.length; killCharts(); loadStock(); }
 
 // ── 11-28 종목 분석 (an/<코드>.json: 실적·공시·재무·가치·사업·리스크)
-const AN = {}; let ANK = LS.get('an_k', 'fund');
+const AN = {}; let ANK = LS.get('an_k', 'iss');
 // ── 11-30 종목 분석 가치·재무 = 글 대신 표·숫자 화면 (valuation·fin_health 의 card 구조)
 const won = v => v == null ? '-' : Math.abs(v) >= 1e12 ? (v / 1e12).toFixed(2) + '조' : fmt(Math.round(v / 1e8)) + '억';
 const wn = v => v == null ? '-' : fmt(Math.round(v)) + '원';
@@ -873,12 +873,37 @@ function anBody(a, k) {
   if (aiBtn) return (AIMSG ? `<p class="guide">${esc(AIMSG)}</p>` : '') + aiBtn.replace('AI로 다시 분석', (k === 'val' || k === 'fin') ? 'AI 해석 붙이기' : '오늘 기준으로 다시 분석') + (html(a[k]) || '');
   return html(a[k]) || none(nm);
 }
+// ── 12-22 최근 이슈 (PC /api/issue: 뉴스 제목 + 텔레그램 '최근 이슈'와 같은 AI 요약)
+const ISS = {}; let ISRUN = null;
+const okUrl = u => /^https?:\/\//.test(u || '') ? esc(u) : '';
+function issLoad(code, run) {
+  if (ISRUN) return; ISRUN = {code, run};
+  apiGet('/api/issue?code=' + code + (run ? '&run=1' : '')).then(j => { ISS[code] = Object.assign(j, {_t: Date.now()}); })
+    .catch(e => { const m = e.message === 'NOAPI' ? 'PC 꺼짐' : e.message; if (ISS[code] && ISS[code].news) ISS[code].err = m; else ISS[code] = {_err: m, _t: Date.now()}; })
+    .then(() => { ISRUN = null; const now = D.s && D.s.code; if (!now) return; if (now === code) { if (ANK === 'iss') anDraw(code); } else if (ANK === 'iss') anDraw(now); });
+}
+function issHTML(code) {
+  const j = ISS[code], busy = ISRUN && ISRUN.code === code;
+  if ((!j || Date.now() - j._t > 300000) && !ISRUN) { setTimeout(() => { issLoad(code, false); }, 0); }
+  if (!j) return '<p class="empty">불러오는 중...</p>';
+  if (j._err) return `<p class="empty">${esc(j._err)}</p><button class="chip" data-isre>다시 불러오기</button>`;
+  const A = j.ai, run = busy && ISRUN.run;
+  const body = !A ? '' : esc(A.text).split('\n').map(l => l.trim()).filter(Boolean).map(l => /^■/.test(l) ? `<div style="font-weight:700;margin-top:12px">${l.replace(/^■\s*(\d+\.\s*)?/, '')}</div>`
+    : `<div style="margin-top:4px">${l.replace(/\[([^\]]{1,60})\]/g, (m, x) => { const ks = x.match(/[ND]\d{1,2}/g); if (!ks) return ''; return ks.map(k => { const s = A.src[k], u = s && okUrl(s[1]); return u ? `<a href="${u}" target="_blank" rel="noopener" style="font-size:11px;color:var(--ink3)">[${k}]</a>` : ''; }).join(''); })}</div>`).join('');
+  let h = `<div style="display:flex;justify-content:space-between;align-items:center;gap:8px"><b style="font-size:16px">뉴스</b><span class="small">${esc(j.ts || '')}</span></div>`;
+  h += (j.news || []).slice(0, 10).map(x => { const u = okUrl(x.u); return `<a ${u ? `href="${u}" target="_blank" rel="noopener"` : ''} style="display:flex;gap:10px;padding:9px 0;border-top:1px solid var(--line);color:var(--ink);text-decoration:none"><span class="small" style="flex:none">${esc((x.d || '').slice(5).replace('-', '/'))}</span><span style="flex:1;font-size:14px;line-height:1.45;${x.me ? 'font-weight:700' : ''}">${esc(x.t)}${x.s ? ` <span class="small">${esc(x.s)}</span>` : ''}</span></a>`; }).join('') || '<p class="empty">뉴스 없음</p>';
+  h += `<div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-top:18px"><b style="font-size:16px">AI 요약 · 참고</b><span class="small">${A ? esc(A.ts) : ''}</span></div>`;
+  h += `<button data-isrun ${busy || !j.left ? 'disabled' : ''} style="width:100%;margin:8px 0 4px;padding:12px;border:0;border-radius:12px;background:var(--on);color:var(--onTx);font-size:15px;font-weight:700;opacity:${busy || !j.left ? .5 : 1}">${run ? '정리 중...' : A ? '새로 정리' : 'AI로 정리'} · 오늘 ${j.left}회 남음</button>`;
+  if (j.err) h += `<div class="warn" style="margin:8px 0 0">${esc(j.err)}</div>`;
+  return h + `<div style="font-size:14px;line-height:1.6">${body}</div>`;
+}
 function anDraw(code) {
   const b = document.getElementById('anbox'); if (!b) return;
-  b.innerHTML = `<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px"><span style="font-size:15px;font-weight:700">종목 분석</span></div><div class="seg">${[['fund', '실적'], ['eq', '실적 질'], ['disc', '공시'], ['fin', '재무'], ['val', '가치'], ['biz', '사업'], ['risk', '리스크']].map(([k, t]) => `<button class="${ANK === k ? 'on' : ''}" data-an="${k}">${t}</button>`).join('')}</div><div style="margin-top:10px">${anBody(AN[code], ANK)}</div>`;
+  b.innerHTML = `<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px"><span style="font-size:15px;font-weight:700">종목 분석</span></div><div class="seg">${[['iss', '이슈'], ['fund', '실적'], ['eq', '실적 질'], ['disc', '공시'], ['fin', '재무'], ['val', '가치'], ['biz', '사업'], ['risk', '리스크']].map(([k, t]) => `<button class="${ANK === k ? 'on' : ''}" data-an="${k}">${t}</button>`).join('')}</div><div style="margin-top:10px">${ANK === 'iss' ? issHTML(code) : anBody(AN[code], ANK)}</div>`;
   b.querySelectorAll('[data-an]').forEach(x => x.onclick = () => { ANK = x.dataset.an; LS.set('an_k', ANK); anDraw(code); });
   b.querySelectorAll('.antx a').forEach(x => { x.target = '_blank'; x.rel = 'noopener'; });
   b.querySelectorAll('[data-ai]').forEach(x => x.onclick = () => anAI(code, x.dataset.ai));
+  { const r = b.querySelector('[data-isrun]'), q = b.querySelector('[data-isre]'); if (r) r.onclick = () => { issLoad(code, true); anDraw(code); }; if (q) q.onclick = () => { delete ISS[code]; anDraw(code); }; }
 }
 let AIRUN = null, AIMSG = '';
 function anAI(code, kind) {
@@ -894,7 +919,7 @@ function anLoad(code) {
   load('an/' + code + '.json').catch(e => PCX() ? apiGet('/api/an?code=' + code) : Promise.reject(e)).then(j => { AN[code] = j; }).catch(e => { AN[code] = {_err: e.message.indexOf('아직') >= 0 ? '분석 자료가 아직 없습니다. 다음 자료 갱신 뒤 생깁니다.' : esc(e.message)}; }).then(() => { if (D.s && D.s.code === code) anDraw(code); });
 }
 // 12-02 ③ 종목 상세 고정 서브탭
-const STABS = [['c', '차트·수급'], ['r', '규칙 점검'], ['a', '실적·분석'], ['m', '메모']];
+const STABS = [['c', '차트·수급'], ['r', '규칙 점검'], ['a', '이슈·실적'], ['m', '메모']];
 function stShow() {
   const el = document.getElementById('detail'); if (!el) return;
   if (!STABS.some(x => x[0] === D.st)) D.st = 'c';
