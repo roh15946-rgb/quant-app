@@ -199,6 +199,7 @@ function vHome() {
   if (age > 80) h += `<div class="warn">마지막 자료가 ${esc(D.ts)} 입니다. 봇이 꺼져 있었거나 업로드가 실패했을 수 있습니다.</div>`;
   const tile = (n, x) => x ? `<div class="tile" data-ix="${n === '코스피' ? 'kospi' : 'kosdaq'}" style="cursor:pointer"><div class="small">${n} ›</div><b style="color:${x.above ? 'var(--up)' : 'var(--down)'}">20일선 ${pct(x.d)}</b></div>` : '';
   h += sigCard(g ? st : null, g && g.days, g && g.intraday, g && g.ks, g && g.kq);
+  h += macroBar();
   if (MACRO && MACRO.items && MACRO.items.length) {
     const mv = x => x.rate ? (x.close.toFixed(2) + '%') : x.close.toLocaleString('ko-KR', {maximumFractionDigits: x.close < 100 ? 2 : 0});
     const mc = x => x.chg == null ? '' : x.rate ? `${x.chg >= 0 ? '+' : '−'}${Math.abs(x.chg * 100).toFixed(0)}bp` : pct(x.chg, 2);
@@ -897,6 +898,32 @@ function issHTML(code) {
   if (j.err) h += `<div class="warn" style="margin:8px 0 0">${esc(j.err)}</div>`;
   return h + `<div style="font-size:14px;line-height:1.6">${body}</div>`;
 }
+// ── 12-22 오늘 왜 움직였나 (PC /api/why · ±3% 이상일 때만 이유, 참고용)
+const WHY = {}; let WHRUN = null;
+function whyHTML(j, busy) {
+  if (!j || j.ch == null) return '';
+  const p = v => `<b style="color:${v > 0 ? 'var(--up)' : v < 0 ? 'var(--down)' : 'var(--ink3)'}">${v > 0 ? '+' : v < 0 ? '−' : ''}${Math.abs(v).toFixed(2)}%</b>`;
+  const ctx = [j.idx && j.idx[1] != null ? `${esc(j.idx[0])} ${p(j.idx[1])}` : '', j.etf ? `${esc(j.etf[0])} ${p(j.etf[1])}` : ''].filter(Boolean).join(' · ');
+  let h = `<div style="display:flex;justify-content:space-between;gap:8px;font-size:12.5px;color:var(--ink2)"><span>${ctx}</span><span class="small" style="flex:none">${esc(j.day.slice(5).replace('-', '/'))}</span></div>`;
+  if (j.kind) {
+    const A = j.ai, chip = t => `<em style="font-style:normal;font-size:11px;font-weight:700;padding:2px 7px;border-radius:6px;color:var(--ink2);background:var(--card);white-space:nowrap">${t}</em>`;
+    const txt = A ? A.reason ? esc(A.reason) : '확인된 이유 없음' : j.err ? esc(j.err) : busy ? '이유 찾는 중...' : '';
+    h += `<div style="display:flex;gap:5px;margin-top:7px">${chip(j.kind)}${A && A.reason ? chip(A.basis === '기사' ? '기사 근거' : '같은 날 소식') : ''}${chip('참고')}</div>`;
+    if (txt) h += `<div style="font-size:14.5px;line-height:1.45;margin-top:6px;font-weight:${A && A.reason ? 700 : 500};color:${A && A.reason ? 'var(--ink)' : 'var(--ink3)'}">${txt}</div>`;
+    if (A && A.src.length) h += A.src.map(s => { const u = okUrl(s[2]); return `<a ${u ? `href="${u}" target="_blank" rel="noopener"` : ''} style="display:block;font-size:12px;color:var(--ink3);margin-top:4px;text-decoration:none;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${esc(s[0].slice(5).replace('-', '/'))} ${esc(s[3])} · ${esc(s[1])} ›</a>`; }).join('');
+  }
+  return `<div style="margin:2px 16px 12px;padding:11px 13px;border-radius:12px;background:var(--chip)">${h}</div>`;
+}
+function whyDraw(code) { const b = document.getElementById('whybox'); if (b && D.s && D.s.code === code) b.innerHTML = whyHTML(WHY[code], WHRUN === code); }
+function whyLoad(s) {
+  const code = s.code, w = WHY[code]; whyDraw(code);
+  if (!PCX() || WHRUN === code || (w && Date.now() - w._t < 300000)) return;
+  const etf = s.checks && s.checks.co && s.checks.co[0] ? s.checks.co[0][0] : '', u = '/api/why?code=' + code + '&etf=' + encodeURIComponent(etf);
+  WHRUN = code;
+  apiGet(u).then(j => { WHY[code] = Object.assign(j, {_t: Date.now()}); if (!j.need) return; whyDraw(code);
+    return apiGet(u + '&run=1').then(k => { WHY[code] = Object.assign(k, {_t: Date.now()}); }).catch(() => { WHY[code].err = '이유 찾기 실패'; }); })
+    .catch(() => {}).then(() => { if (WHRUN === code) WHRUN = null; whyDraw(code); });
+}
 function anDraw(code) {
   const b = document.getElementById('anbox'); if (!b) return;
   b.innerHTML = `<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px"><span style="font-size:15px;font-weight:700">종목 분석</span></div><div class="seg">${[['iss', '이슈'], ['fund', '실적'], ['eq', '실적 질'], ['disc', '공시'], ['fin', '재무'], ['val', '가치'], ['biz', '사업'], ['risk', '리스크']].map(([k, t]) => `<button class="${ANK === k ? 'on' : ''}" data-an="${k}">${t}</button>`).join('')}</div><div style="margin-top:10px">${ANK === 'iss' ? issHTML(code) : anBody(AN[code], ANK)}</div>`;
@@ -953,6 +980,7 @@ function renderDetail() {
     <div class="dinfo" id="dinfo"><div style="display:flex;justify-content:space-between;align-items:center;gap:8px"><div class="small" style="font-size:14px">${esc(s.name)} · ${esc(s.code)}${k.sector ? ` · <span data-cmpsec style="text-decoration:underline;text-underline-offset:3px;cursor:pointer">${esc(k.sector)}</span>` : ''}</div><span id="buyslot"></span></div>
       ${bdgLine(Object.assign({code: s.code, rs: k.rs}, k, latestMap()[s.code] || {}))}
       <div class="px"><b>${fmt(L[4])}</b><span style="color:${ch >= 0 ? 'var(--up)' : 'var(--down)'}">${ch >= 0 ? '+' : ''}${(ch * 100).toFixed(2)}%</span></div></div>
+    <div id="whybox"></div>
     <div class="stabs" id="stabs">${STABS.map(([k2, t]) => `<button data-stab="${k2}" class="${D.st === k2 ? 'on' : ''}">${t}</button>`).join('')}</div>
     <div class="ccard" data-st="c"><div style="display:flex;justify-content:space-between;align-items:center;padding:0 4px">
       <div class="chips">${TF.map(([k, t]) => `<button class="chip ${D.tf === k ? 'on' : ''}" data-tf="${k}">${t}</button>`).join('')}</div></div>
@@ -988,6 +1016,7 @@ function renderDetail() {
   di.addEventListener('touchend', e => { if (sx == null) return; const dx = e.changedTouches[0].clientX - sx, dy = e.changedTouches[0].clientY - sy;
     if (Math.abs(dx) > 50 && Math.abs(dx) > Math.abs(dy) * 1.5) go(dx < 0 ? 1 : -1); sx = null; });
   if (D.st == null) D.st = LS.get('dst', 'c'); stShow();
+  whyLoad(s);
   chart();
 }
 
@@ -1750,24 +1779,52 @@ function eqHTML(a) {
   h += `<table class="ftab" style="margin-top:12px"><thead><tr><th style="text-align:left">분기</th><th>영업이익</th><th>증가율</th><th>매출</th><th>이익률</th></tr></thead><tbody>${e.rows.slice().reverse().map(r => `<tr><td style="text-align:left">${esc(r[0].slice(2))}</td><td>${fmt(r[2])}</td><td>${r[3] == null ? '-' : gp(r[3])}</td><td>${r[4] == null ? '-' : gp(r[4])}</td><td>${r[5] == null ? '-' : (r[5] * 100).toFixed(1) + '%'}</td></tr>`).join('')}</tbody></table>`;
   return h;
 }
-// 거시 일정 (한국 시각 날짜). FOMC = 결정 다음 날 새벽, CPI = 발표일 밤. 출처: 연준(2026-11-12 수정 일정)·BLS·한국은행
+// 거시 일정 (한국 시각 날짜). FOMC = 결정 다음 날 새벽, CPI = 발표일 밤. 출처: 연준(2026-11-12 수정 일정)·BLS·한국은행 (12-22 고용지표 추가)
 const MACRO_EV = [['2026-12-10', 'FOMC'], ['2027-01-28', 'FOMC'], ['2027-03-18', 'FOMC'], ['2027-04-29', 'FOMC'], ['2027-06-10', 'FOMC'], ['2027-07-29', 'FOMC'], ['2027-09-16', 'FOMC'], ['2027-11-18', 'FOMC'],
   ['2026-12-10', '美 CPI'], ['2027-01-13', '美 CPI'], ['2027-02-11', '美 CPI'], ['2027-03-10', '美 CPI'], ['2027-04-13', '美 CPI'], ['2027-05-12', '美 CPI'], ['2027-06-10', '美 CPI'], ['2027-07-14', '美 CPI'], ['2027-08-11', '美 CPI'], ['2027-09-14', '美 CPI'], ['2027-10-14', '美 CPI'], ['2027-11-10', '美 CPI'], ['2027-12-10', '美 CPI'],
-  ['2027-01-14', '금통위'], ['2027-02-25', '금통위'], ['2027-04-09', '금통위'], ['2027-05-27', '금통위'], ['2027-07-15', '금통위'], ['2027-08-26', '금통위'], ['2027-10-15', '금통위'], ['2027-11-25', '금통위']];
+  ['2027-01-14', '금통위'], ['2027-02-25', '금통위'], ['2027-04-09', '금통위'], ['2027-05-27', '금통위'], ['2027-07-15', '금통위'], ['2027-08-26', '금통위'], ['2027-10-15', '금통위'], ['2027-11-25', '금통위'],
+  ...['01-08', '02-05', '03-05', '04-02', '05-07', '06-04', '07-02', '08-06', '09-03', '10-08', '11-05', '12-03'].map(d => ['2027-' + d, '美 고용지표'])];
+const KHOL = {'2026-12-25': '성탄절', '2026-12-31': '연말 휴장', '2027-01-01': '신정', '2027-02-08': '설 연휴', '2027-02-09': '설 대체공휴일', '2027-03-01': '삼일절', '2027-05-03': '노동절 대체공휴일', '2027-05-05': '어린이날', '2027-05-13': '부처님오신날',
+  '2027-07-19': '제헌절 대체공휴일', '2027-08-16': '광복절 대체공휴일', '2027-09-14': '추석 연휴', '2027-09-15': '추석', '2027-09-16': '추석 연휴', '2027-10-04': '개천절 대체공휴일', '2027-10-11': '한글날 대체공휴일', '2027-12-27': '성탄절 대체공휴일', '2027-12-31': '연말 휴장'};   // market_calendar.py 와 같게
 function expiries(from, months) {   // 옵션 만기 = 매월 둘째 목요일, 3·6·9·12월 = 동시만기
   const out = [], d0 = new Date(from + 'T00:00:00Z');
   for (let k = 0; k < months; k++) {
     const y = d0.getUTCFullYear(), m = d0.getUTCMonth() + k, f = new Date(Date.UTC(y, m, 1)), first = (4 - f.getUTCDay() + 7) % 7 + 1;
-    const d = new Date(Date.UTC(y, m, first + 7)); out.push([d.toISOString().slice(0, 10), [2, 5, 8, 11].includes(d.getUTCMonth()) ? '동시만기' : '옵션만기']);
+    const d = new Date(Date.UTC(y, m, first + 7)); while (KHOL[d.toISOString().slice(0, 10)]) d.setUTCDate(d.getUTCDate() - 1);   // 휴장이면 앞 거래일
+    out.push([d.toISOString().slice(0, 10), [2, 5, 8, 11].includes(d.getUTCMonth()) ? '동시만기' : '옵션만기']);
   }
   return out;
 }
 function macroBar() {
   const t = kstToday(), ev = MACRO_EV.concat(expiries(t, 3)).filter(e => e[0] >= t).sort((a, b) => a[0] < b[0] ? -1 : 1).slice(0, 2);
   if (!ev.length) return '';
-  return `<div style="margin:12px 16px 0;height:36px;display:flex;align-items:center;padding:0 12px;border-radius:10px;background:var(--chip);font-size:13px;font-weight:600;white-space:nowrap;overflow:hidden">${ev.map(([d, n]) => {
-    const dd = Math.round((new Date(d) - new Date(t)) / 864e5); return `<span style="color:${dd <= 3 ? 'var(--amber)' : 'var(--ink2)'}">${d.slice(5).replace('-', '/')} ${n} ${dd === 0 ? 'D-day' : 'D-' + dd}</span>`; }).join('<span style="color:var(--ink3);margin:0 6px">·</span>')}</div>`;
+  return `<div data-cal style="cursor:pointer;margin:12px 16px 0;height:36px;display:flex;align-items:center;padding:0 12px;border-radius:10px;background:var(--chip);font-size:13px;font-weight:600;white-space:nowrap;overflow:hidden">${ev.map(([d, n]) => {
+    const dd = Math.round((new Date(d) - new Date(t)) / 864e5); return `<span style="color:${dd <= 3 ? 'var(--amber)' : 'var(--ink2)'}">${d.slice(5).replace('-', '/')} ${n} ${dd === 0 ? 'D-day' : 'D-' + dd}</span>`; }).join('<span style="color:var(--ink3);margin:0 6px">·</span>')}<span style="margin-left:auto;padding-left:8px;color:var(--ink3)">일정 ›</span></div>`;
 }
+// ── 12-22 증시 일정 (한 달): 거시 · 만기 · 휴장 · 보유·관심 종목 실적 예상일
+function calEvents(t, days = 31) {
+  const end = new Date(Date.parse(t) + days * 864e5).toISOString().slice(0, 10), out = [];
+  const usd = d => d >= '2027-03-14' && d < '2027-11-07';      // 미국 서머타임
+  MACRO_EV.forEach(([d, n]) => out.push([d, n === 'FOMC' ? 'FOMC 금리 결정' : n === '금통위' ? '금통위 금리 결정' : n, n === 'FOMC' ? (usd(d) ? '03:00' : '04:00') : n[0] === '美' ? (usd(d) ? '21:30' : '22:30') : '오전', 'm']));
+  expiries(t, 3).forEach(([d, n]) => out.push([d, n === '동시만기' ? '선물·옵션 동시만기' : n, '', 'x']));
+  Object.entries(KHOL).forEach(([d, n]) => out.push([d, '휴장 · ' + n, '', 'h']));
+  out.push(['2027-01-04', '새해 첫 거래일', '10:00 개장', 'h']);
+  const L = latestMap(), own = {}, nm = {};
+  ((TD.hold && TD.hold.rows) || []).forEach(r => { if (r.code) { own[r.code] = '보유'; nm[r.code] = r.name; } });
+  stars().forEach(c => { own[c] = own[c] || '관심'; });
+  Object.keys(own).forEach(c => { const e = earnOf(c); if (e) out.push([e[0], (nm[c] || (L[c] || {}).name || (STOCKS[c] || {}).name || c) + ' 실적', own[c] + ' · ' + e[1], 'e', c]); });
+  return out.filter(e => e[0] >= t && e[0] <= end).sort((a, b) => a[0] < b[0] ? -1 : a[0] > b[0] ? 1 : 0);
+}
+function calSheet() {
+  const t = kstToday(), by = {}; calEvents(t).forEach(e => (by[e[0]] = by[e[0]] || []).push(e));
+  const col = {m: 'var(--amber)', x: 'var(--ink2)', h: 'var(--ink3)', e: 'var(--up)'};
+  sheet(`<div style="display:flex;justify-content:space-between;align-items:baseline"><b style="font-size:18px">증시 일정</b><span class="small">31일 · 한국 시각</span></div>` + (Object.keys(by).map(d => {
+    const w = '일월화수목금토'[new Date(d + 'T00:00:00Z').getUTCDay()], dd = Math.round((new Date(d) - new Date(t)) / 864e5);
+    return `<div style="display:flex;gap:12px;padding:11px 0;border-top:1px solid var(--line2)"><div style="width:74px;flex:none;white-space:nowrap"><b style="font-size:14.5px">${d.slice(5).replace('-', '/')} ${w}</b><div class="small">${dd ? 'D-' + dd : '오늘'}</div></div><div style="flex:1">${by[d].map(e =>
+      `<div ${e[4] ? `data-cs="${esc(e[4])}" ` : ''}style="display:flex;align-items:center;gap:8px;padding:2px 0${e[4] ? ';cursor:pointer' : ''}"><i style="width:7px;height:7px;border-radius:50%;flex:none;background:${col[e[3]]}"></i><span style="flex:1;font-size:14.5px;font-weight:600">${esc(e[1])}</span><span class="small">${esc(e[2])}</span></div>`).join('')}</div></div>`; }).join('') || '<p class="empty">일정 없음</p>'));
+  document.querySelectorAll('.sheet [data-cs]').forEach(b => b.onclick = () => { closeSheet(); openDetail([{code: b.dataset.cs, name: ''}], 0, '일정'); });
+}
+document.addEventListener('click', e => { if (e.target.closest && e.target.closest('[data-cal]')) calSheet(); });
 
 // ── 11-30 같은 섹터 2종목 비교
 const CMP = {on: false, sel: []};
