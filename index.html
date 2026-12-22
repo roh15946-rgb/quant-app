@@ -562,8 +562,8 @@ function vHold() {
   R.forEach(r => {
     const chk = [];
     if (r.cur != null && r.stop != null && !r.index) {
-      if (r.cur <= r.stop) chk.push(['var(--down)', '손절가 도달 (평균 −8%)']);
-      else if (r.cur < r.stop * 1.03) chk.push(['var(--down)', `손절가까지 ${pct(r.stop / r.cur - 1)}`]);
+      if (r.cur <= r.stop) chk.push(['var(--down)', r.be ? '본절가 도달 → 매도 (규칙)' : '손절가 도달 (평균 −8%)']);
+      else if (r.cur < r.stop * 1.03) chk.push(['var(--down)', `${r.be ? '본절가' : '손절가'}까지 ${pct(r.stop / r.cur - 1)}`]);
     }
     if (r.ma20 && r.cur < r.ma20 && !r.index) chk.push(['var(--down)', isClose(H.ts) ? '20일선 이탈 → 매도 (규칙)' : '20일선 아래 (장중)']);
     if (r.ma20 && r.cur < r.ma20 && r.index) chk.push(['#b07800', '20일선 아래']);
@@ -587,7 +587,7 @@ function vHold() {
         ${xm == null ? '' : `<span style="position:absolute;left:${xm}%;top:-13px;transform:translateX(-50%);font-size:10px;color:#d99a06">▼</span>`}
         <span style="position:absolute;left:${xc}%;top:-24px;transform:translateX(-50%);font-size:10.5px;font-weight:800;padding:1px 6px;border-radius:6px;background:var(--on);color:var(--onTx);white-space:nowrap">현재</span>
         <span style="position:absolute;left:${xc}%;top:-4px;width:4px;height:16px;border-radius:2px;background:var(--ink);transform:translateX(-50%);box-shadow:0 0 0 2px var(--card)"></span></div>`}
-      ${r.index ? '' : `<div style="display:flex;margin:14px -10px 0;padding-top:12px;border-top:1px solid var(--line2)">${col3('손절', r.stop, r.stop && r.cur ? pct(r.stop / r.cur - 1) : '', 'var(--down)').replace('border-left:1px solid var(--line2)', 'border-left:0')}${col3('20일선', r.ma20, r.ma20 && r.cur ? pct(r.cur / r.ma20 - 1) : '', r.ma20 && r.cur >= r.ma20 ? 'var(--good)' : 'var(--down)', '#d99a06')}${col3('목표 +24%', r.take, r.take && r.cur ? pct(r.take / r.cur - 1) : '', 'var(--up)').replace('<div class="small">', '<div class="small" style="text-align:right">').replace('<b style="display:block', '<b style="text-align:right;display:block').replace('<span style="font-size:12.5px', '<span style="display:block;text-align:right;font-size:12.5px')}</div>`}
+      ${r.index ? '' : `<div style="display:flex;margin:14px -10px 0;padding-top:12px;border-top:1px solid var(--line2)">${col3(r.be ? '본절' : '손절', r.stop, r.stop && r.cur ? pct(r.stop / r.cur - 1) : '', 'var(--down)').replace('border-left:1px solid var(--line2)', 'border-left:0')}${col3('20일선', r.ma20, r.ma20 && r.cur ? pct(r.cur / r.ma20 - 1) : '', r.ma20 && r.cur >= r.ma20 ? 'var(--good)' : 'var(--down)', '#d99a06')}${col3('목표 +24%', r.take, r.take && r.cur ? pct(r.take / r.cur - 1) : '', 'var(--up)').replace('<div class="small">', '<div class="small" style="text-align:right">').replace('<b style="display:block', '<b style="text-align:right;display:block').replace('<span style="font-size:12.5px', '<span style="display:block;text-align:right;font-size:12.5px')}</div>`}
       ${warn.length ? `<div style="margin-top:12px;padding:10px 12px;border-radius:10px;background:var(--amberbg);font-size:13px;font-weight:700;color:var(--amber)">${warn.map(c => '⚠ ' + c[1]).join('<br>')}</div>` : ''}</section>`;
   });
   page(h + '<div style="height:16px"></div>');
@@ -1251,7 +1251,7 @@ function buyCheck(code) {
     const tag = (txt, c, bg) => `<em style="flex:none;font-style:normal;font-size:12px;font-weight:700;padding:2px 8px;border-radius:8px;color:${c};background:${bg}">${txt}</em>`;
     let h = `<b style="font-size:17px">${esc(d.name || code)} 매수 전 점검</b>` + (st ? ` <span style="font-weight:700;color:${SIGTX[st]}">· ${SIG[st][1]}</span>` : '');
     if ((d.bad || []).length) h += `<div class="warn" style="margin:10px 0 0">금지 규칙 ${d.bad.length}개 해당 — 사지 않는 것이 규칙</div>`;
-    if (d.hold) h += `<div style="display:flex;gap:8px;margin-top:12px">${tile('평단', fmt(d.hold.avg), fmt(d.hold.qty) + '주')}${tile('수익률', d.hold.ret == null ? '-' : pct(d.hold.ret))}${tile('손절가', fmt(d.hold.stop), '평단 −8%')}</div>`;
+    if (d.hold) h += `<div style="display:flex;gap:8px;margin-top:12px">${tile('평단', fmt(d.hold.avg), fmt(d.hold.qty) + '주')}${tile('수익률', d.hold.ret == null ? '-' : pct(d.hold.ret))}${tile('손절가', fmt(d.hold.stop), d.hold.be ? '불타기 후 본절' : '평단 −8%')}</div>`;
     else if (d.sizing) h += `<div style="display:flex;gap:8px;margin-top:12px">${tile('첫 매수', fmt(Math.round(d.sizing.amt / 1e4)) + '만', d.sizing.half ? '노랑: 절반 5%' : '총자산 10%')}${tile('수량', fmt(d.sizing.qty) + '주', '실제 ' + fmt(Math.round(d.sizing.qty * d.sizing.px / 1e4)) + '만')}${tile('손절가', fmt(d.sizing.stop), '−8%')}</div>`
       + (d.sizing.amt ? (() => { const tot = d.sizing.amt / (d.sizing.half ? 0.05 : 0.10), loss = d.sizing.qty * d.sizing.px * 0.08 / tot * 100;
         return `<div style="display:flex;justify-content:space-between;align-items:center;margin-top:10px;padding-top:10px;border-top:1px solid var(--line2)"><span style="font-size:13px;color:var(--ink2)">손절 시 계좌</span><b style="font-size:14px;color:var(--down)">−${loss.toFixed(1)}%</b></div>`; })() : '');
