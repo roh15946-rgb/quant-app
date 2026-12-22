@@ -183,6 +183,8 @@ document.getElementById('page').addEventListener('click', e => {
 // ── 자료
 let HOME = null, LISTS = null, homeErr = null, listErr = null, MACRO = null;
 const STOCKS = {};
+// 12-22 자료 시각이 정규장 마감 뒤(15:30~) 값인지
+function isClose(ts) { const m = String(ts || '').match(/(\d\d:\d\d)(:\d\d)?$/); return !!m && (m[1] >= '15:30' || m[1] < '09:00'); }
 function show() { killMini(); drawNav(); window.scrollTo(0, 0); ({home: vHome, stocks: vStocks, market: vMarket, hold: vHold, record: vRecord, _tabs: vTabs}[cur] || vHome)(); }
 const page = h => document.getElementById('page').innerHTML = h;
 
@@ -302,7 +304,7 @@ function vStocks() {
   const latest = {}; days.slice().reverse().forEach(d => d.items.forEach(it => { latest[it.code] = Object.assign({}, it, {date: d.date}); }));
   const row = it => `<div class="row" data-code="${esc(it.code)}">${CMP.on && SV.mode === 'sector' && SV.cat ? `<span style="flex:none;width:22px;height:22px;border-radius:6px;border:2px solid ${CMP.sel.some(x => x.code === it.code) ? 'var(--on)' : 'var(--line)'};background:${CMP.sel.some(x => x.code === it.code) ? 'var(--on)' : 'transparent'};color:var(--onTx);display:flex;align-items:center;justify-content:center;font-size:13px;font-weight:800">${CMP.sel.some(x => x.code === it.code) ? '✓' : ''}</span>` : ''}${rsBox(it.rs)}
     <div class="nm"><b>${esc(it.name)}${ST.includes(it.code) ? `<span class="star">${STAR(true)}</span>` : ''}</b><div class="meta"><span>${esc(SV.mode === 'date' && SV.date !== 'ALL' ? it.sector : (it.date || '').slice(5) + ' 포착 · ' + (it.sector || ''))}</span></div>${bdgLine(it)}</div>
-    ${spark(it.sp)}<div class="pf"><b>${it.last == null ? '' : fmt(it.last)}${it.chg == null ? '' : ` <span style="font-size:12px;color:${it.chg >= 0 ? 'var(--up)' : 'var(--down)'}">${pct(it.chg)}</span>`}</b>${(SV.mode === 'date' && SV.date !== 'ALL' ? SV.date : it.date) === (days[0] && days[0].date) || it.perf == null ? '' : `<span>포착 후 <b style="display:inline;font-size:11.5px;color:${it.perf >= 0 ? 'var(--up)' : 'var(--down)'}">${pct(it.perf)}</b></span>`}</div></div>`;
+    ${spark(it.sp)}<div class="pf"><b>${it.last == null ? '' : fmt(it.last)}${it.chg == null ? '' : ` <span style="font-size:12px;color:${it.chg >= 0 ? 'var(--up)' : 'var(--down)'}">${pct(it.chg)}</span>`}</b>${(SV.mode === 'date' && SV.date !== 'ALL' ? SV.date : it.date) >= String(LISTS.ts || '').slice(0, 10) || it.perf == null ? '' : `<span>포착 후 <b style="display:inline;font-size:11.5px;color:${it.perf >= 0 ? 'var(--up)' : 'var(--down)'}">${pct(it.perf)}</b></span>`}</div></div>`;
   if (false) {
     const q = '';
     rows = Object.values(latest).filter(x => (x.name || '').toLowerCase().includes(q) || x.code.includes(q)).sort((a, b) => (b.rs || 0) - (a.rs || 0));
@@ -318,7 +320,7 @@ function vStocks() {
     rows = day.items.filter(x => (SV.grp === 'all' || x.group === SV.grp) && fltPass(x)).sort((a, b) => (b.rs || 0) - (a.rs || 0));
     h += fltBar();
     label = (ALL ? '전체' : SV.date.slice(5)) + ' ' + gl(SV.grp);
-    h += `<section style="padding:16px 20px 8px"><div class="hd" style="padding:0 0 6px"><b style="font-size:15px">${ALL ? `최근 ${days.length}거래일 ${day.items.length}종목` : SV.date.slice(5) + ' 포착 ' + day.items.length + '종목'}${SV.flt.length ? ` → ${rows.length}` : ''}</b></div>
+    h += `<section style="padding:16px 20px 8px"><div class="hd" style="padding:0 0 6px"><b style="font-size:15px">${ALL ? `최근 ${days.length}거래일 ${day.items.length}종목` : SV.date.slice(5) + ' 포착 ' + day.items.length + '종목'}${SV.flt.length ? ` → ${rows.length}` : ''}</b><span class="small">가격 ${esc(String(LISTS.ts || '').slice(5))}</span></div>
       ${rows.length ? rows.map(row).join('') : '<p class="empty">이날 포착 종목 없음</p>'}</section>`;
   } else if (SV.mode === 'sector') {
     const all = Object.values(latest), cats = (LISTS.cats || []).map(c => c.name);
@@ -563,8 +565,8 @@ function vHold() {
       if (r.cur <= r.stop) chk.push(['var(--down)', '손절가 도달 (평균 −8%)']);
       else if (r.cur < r.stop * 1.03) chk.push(['var(--down)', `손절가까지 ${pct(r.stop / r.cur - 1)}`]);
     }
-    if (r.ma20 && r.cur < r.ma20 && !r.index) chk.push(['var(--down)', '20일선 아래 → 매도 (규칙)']);
-    if (r.ma20 && r.cur < r.ma20) chk.push(['#b07800', '20일선 아래']);
+    if (r.ma20 && r.cur < r.ma20 && !r.index) chk.push(['var(--down)', isClose(H.ts) ? '20일선 이탈 → 매도 (규칙)' : '20일선 아래 (장중)']);
+    if (r.ma20 && r.cur < r.ma20 && r.index) chk.push(['#b07800', '20일선 아래']);
     if (r.take && r.cur >= r.take && !r.index) chk.push(['var(--up)', '+24% 도달 → 30% 익절 검토 (책 · 표시)']);
     if (r.index) chk.push(['var(--ink2)', '지수 ETF · 🟡 되면 전량 매도 (지수 규칙)']);
     if (!chk.length) chk.push(['var(--ink3)', '확인할 것 없음']);
@@ -1822,7 +1824,7 @@ if (GO && GO[1] === 's') { const c = GO[2]; const go = () => { const x = MASTER 
 load('macro/summary.json').then(j => { MACRO = j; if (cur === 'home') vHome(); }).catch(() => {});
 load('data.json').then(j => { HOME = j; HOME.watch = HOME.watch || []; if (cur === 'home') vHome(); }).catch(e => { homeErr = e; if (cur === 'home') vHome(); });
 load('master.json').then(j => { MASTER = j; }).catch(() => {});
-load('lists.json').then(j => { LISTS = j; if (cur === 'stocks') vStocks(); }).catch(e => { listErr = e; if (cur === 'stocks') vStocks(); });
+load('lists.json').then(j => { LISTS = j; if (cur === 'stocks') vStocks(); else if (cur === 'home' && HOME) vHome(); }).catch(e => { listErr = e; if (cur === 'stocks') vStocks(); else if (cur === 'home' && HOME) vHome(); });
 }
 </script>
 </body>
