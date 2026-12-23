@@ -1266,7 +1266,7 @@ function fdSheet(s) {
 function idxHead() { return `<div class="hd" style="padding:14px 12px 4px"><button class="ib" data-back aria-label="뒤로"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M15 5l-7 7 7 7"/></svg></button><span class="small">지수</span><span style="width:38px"></span></div>`; }
 function renderIndex() {
   const el = document.getElementById('detail'), b = D.ix.bars, L = b[b.length - 1], P = b[b.length - 2] || L, ch = L[4] / P[4] - 1;
-  el.innerHTML = idxHead() + `<div class="dinfo"><div class="small" style="font-size:14px">${esc(D.ix.name)} · ${L[0].slice(5)} 종가</div>
+  el.innerHTML = idxHead() + `<div class="dinfo"><div class="small" id="ixd" style="font-size:14px">${esc(D.ix.name)} · ${L[0].slice(5)} 종가</div>
     <div class="px"><b>${L[4].toLocaleString('ko-KR', {maximumFractionDigits: 2})}</b><span style="color:${ch >= 0 ? 'var(--up)' : 'var(--down)'}">${ch >= 0 ? '+' : ''}${(ch * 100).toFixed(2)}%</span></div></div>
     <div class="ccard"><div style="display:flex;justify-content:space-between;align-items:center;padding:0 4px">
       <div class="chips">${TF.map(([k, t]) => `<button class="chip ${D.tf === k ? 'on' : ''}" data-tf="${k}">${t}</button>`).join('')}</div></div>
@@ -1420,7 +1420,7 @@ function liveApply(codes, wantIdx) {
   }
   if (open && D.kind === 'index' && D.ix && LV.idx) {
     const key = D.list && D.list[0] && D.list[0].code, v = LV.idx[key];
-    if (v) { const b = D.ix.bars, L = b[b.length - 1], t = liveToday(), ref = L[0] === t && b.length > 1 ? b[b.length - 2][4] : L[4], cv = sc100(v[0], ref); const q = [cv, v[1], L[0] === t ? L[1] : cv, cv, cv, null]; liveChart(liveBar(b, q)); livePx(cv, v[1]); }
+    if (v) { const b = D.ix.bars, L = b[b.length - 1], t = liveToday(), ref = L[0] === t && b.length > 1 ? b[b.length - 2][4] : L[4], cv = sc100(v[0], ref); const q = [cv, v[1], L[0] === t ? L[1] : cv, cv, cv, null]; liveChart(liveBar(b, q)); livePx(cv, v[1]); const dl = document.getElementById('ixd'); if (dl) dl.textContent = D.ix.name + ' · 실시간 ' + LV.ts; }
   }
   if (open || busyUI) return;
   if (cur === 'hold' && TD.hold) {
