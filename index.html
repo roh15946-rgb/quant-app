@@ -1727,19 +1727,19 @@ function viewGhost() {          // 앞으로의 모양 = 점선·반투명 (일�
     if (VIEW === 'mm') {
       ev.push([pts[1][0], 'belowBar', 'circle', '눌림', NOTE]);
       buyT = gc.findIndex(x => x.close > v.piv) + 1 || pts[3][0];
-      ev.push([buyT, 'belowBar', 'arrowUp', '매수', BUY]);
+      ev.push([buyT, 'belowBar', 'arrowUp', '예시 매수', BUY]);
     } else {
       ev.push([pts[2][0], 'belowBar', 'circle', '30주선 위 눌림', NOTE]);
       buyT = pts[2][0] + 1 + gc.slice(pts[2][0]).findIndex((x, k) => k > 0 && x.close > gc[pts[2][0] + k - 1].high);
       if (buyT <= pts[2][0]) buyT = pts[2][0] + 2;
-      ev.push([buyT, 'belowBar', 'arrowUp', '매수', BUY]);
+      ev.push([buyT, 'belowBar', 'arrowUp', '예시 매수', BUY]);
     }
     const bp = at(buyT).close;
     const s10 = gc.findIndex((x, k) => k + 1 > buyT + 2 && m10f(k + 1) && x.close < m10f(k + 1));
     if (s10 >= 0) ev.push([s10 + 1, 'aboveBar', 'arrowDown', '매도 20일선', SELL]);
     const tk = gc.findIndex((x, k) => k + 1 > buyT && x.high >= bp * 1.24);
     if (tk >= 0) ev.push([tk + 1, 'aboveBar', 'arrowDown', '익절 +24%', SELL]);
-    [[bp, '매수가'], [bp * 0.92, '손절 −8%'], [bp * 1.24, '익절 +24%']].forEach(([price, title], k) =>
+    [[bp, '예시 매수가'], [bp * 0.92, '예시 손절'], [bp * 1.24, '예시 익절']].forEach(([price, title], k) =>
       VSER.push({p: D.S.candle.createPriceLine({price, color: k === 0 ? BUY : k === 1 ? SELL : '#d26a00', lineWidth: 1, lineStyle: 2, axisLabelVisible: true, title})}));
   } else {
     const mf = VIEW === 'mm' ? m50f : m150f, nm = VIEW === 'mm' ? '50일선' : '30주선';
