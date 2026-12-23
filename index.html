@@ -1460,6 +1460,17 @@ function liveApply(codes, wantIdx) {
   }
 }
 setInterval(liveTick, 5000);
+let HPT = 0;                                  // 12-23 보유 자료: PC 가 켜져 있으면 1분마다 잔고를 바로 받음 (총자산·비중·평단)
+function holdPC() {
+  if (USER || !PCX() || document.hidden || (cur !== 'home' && cur !== 'hold') || Date.now() - HPT < 60000) return;
+  HPT = Date.now();
+  apiGet('/api/hold').then(j => {
+    if (!j || !j.rows) return; TD.hold = j; delete TE.hold;
+    const det = document.getElementById('detail'); if ((det && det.style.display === 'block') || document.querySelector('.sheet') || /INPUT|TEXTAREA|SELECT/.test((document.activeElement || {}).tagName || '')) return;
+    if (cur === 'hold') vHold(); else if (cur === 'home' && HOME) vHome();
+  }).catch(() => {});
+}
+setInterval(holdPC, 1500);
 document.addEventListener('visibilitychange', () => { if (!document.hidden) liveTick(); });
 
 // ── 11-30 장중 투자자별 순매수 순위 (시장 탭, PC 조회)
