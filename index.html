@@ -258,7 +258,7 @@ function sugRe(q) {              // 12-23 '삼' · 'ㅅㅅㅈㅈ' · 치는 중�
     const j = CHO.indexOf(JNG[n % 28]); return j < 0 ? ch : `(?:${ch}|${C(0xAC00 + n - n % 28)}${sy(j)})`;
   }).join('\\s*'), 'i');
 }
-function sugg(q, n = 8) {        // [{code, name, hit: [시작, 끝]}] · MASTER 는 시총 큰 순
+function sugg(q, n = 20) {        // [{code, name, hit: [시작, 끝]}] · MASTER 는 시총 큰 순
   q = String(q || '').trim(); if (!q) return []; let re; try { re = sugRe(q); } catch (e) { return []; }
   const lq = q.toLowerCase(), out = [], seen = new Set(), add = (name, code, i) => { if (seen.has(code)) return; const m = re.exec(name), c = code.toLowerCase().startsWith(lq); if (!m && !c) return; seen.add(code);
     out.push({code, name, hit: m ? [m.index, m.index + m[0].length] : null, s: (m ? (m.index ? 4 : 0) + (name.toLowerCase().includes(lq) ? 0 : 2) : 0) * 1e5 + i}); };
