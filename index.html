@@ -1106,14 +1106,16 @@ function chart() {
   const zp = orig => { const r = orig(); if (!r || !r.priceRange || D.pz === 1) return r;
     const a = r.priceRange.minValue, b = r.priceRange.maxValue, m = (a + b) / 2, h = (b - a) / 2 * D.pz;
     return {priceRange: {minValue: m - h, maxValue: m + h}, margins: r.margins}; };
+  // 12-23 처음 화면보다 확대하면 세로 눈금을 봉에만 맞춤 (선은 그대로 그리되 화면 밖으로 나가도 됨)
+  const zin = () => { const r = c1.timeScale().getVisibleLogicalRange(); return !!r && r.to - r.from < {d: 120, w: 52, m: 60, y: 40}[per] * 0.95; }, zl = orig => zin() ? null : zp(orig);
   const S = D.S = {}, ln = (ch, o) => ch.addLineSeries(Object.assign({lineWidth: 1, lastValueVisible: false, priceLineVisible: false, crosshairMarkerVisible: false}, o));
   const area = () => c1.addAreaSeries({lineVisible: false, lineColor: 'rgba(0,0,0,0)', lastValueVisible: false, priceLineVisible: false, crosshairMarkerVisible: false, autoscaleInfoProvider: () => null});
   if (!IX) { S.cA = area(); S.cB = area(); }
   S.vol = c1.addHistogramSeries({priceScaleId: 'vol', priceFormat: {type: 'volume'}, lastValueVisible: false, priceLineVisible: false});
   S.vma = VMA.map(([k, col]) => ln(c1, {priceScaleId: 'vol', color: col}));
   c1.priceScale('vol').applyOptions({scaleMargins: {top: 0.84, bottom: 0}});
-  if (!IX) { S.envU = ln(c1, {color: ENVU, lineWidth: 1.5, autoscaleInfoProvider: zp}); S.envD = ln(c1, {color: ENVD, lineWidth: 1.5, autoscaleInfoProvider: zp}); }
-  S.ma = MA.map(([k, col]) => ln(c1, {color: col, autoscaleInfoProvider: zp}));
+  if (!IX) { S.envU = ln(c1, {color: ENVU, lineWidth: 1.5, autoscaleInfoProvider: zl}); S.envD = ln(c1, {color: ENVD, lineWidth: 1.5, autoscaleInfoProvider: zl}); }
+  S.ma = MA.map(([k, col]) => ln(c1, {color: col, autoscaleInfoProvider: zl}));
   const up = css('--up'), dn = css('--down');
   S.candle = c1.addCandlestickSeries({autoscaleInfoProvider: zp, borderVisible: false, upColor: up, downColor: dn, wickUpColor: up, wickDownColor: dn});
   c1.priceScale('right').applyOptions({scaleMargins: {top: 0.06, bottom: 0.2}});
