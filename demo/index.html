@@ -1215,6 +1215,7 @@ function chart() {
       `<tr><td>${x.time.slice(2).replace(/-/g, '/')}</td><td>${c(x.frn)}</td><td>${c(x.ins)}</td><td>${c(x.frn + x.ins)}</td><td>${fmt(x.close)}</td></tr>`).join('')}</tbody></table>`);
   });
   if (D.kind !== 'index') { if (D.st == null) D.st = LS.get('dst', 'c'); stShow(); }
+  LV.sg = null; LV.t0 = 0;                 // 새로 그린 차트에 현재가 바로 넣기
   oscChart(); if (D.s && D.kind !== 'index') { anLoad(D.s.code); holdMark(D.s.code); buyBtn(); { const cs = document.querySelector('#dinfo [data-cmpsec]'); if (cs) cs.onclick = cmpSector; } VSER = []; viewDraw(); viewGhost(); }
 }
 // 11-29 내가 산 종목: 평단 점선 + 위에 '평단 · 주수 · 수익률' (보유 자료 hold.json)
