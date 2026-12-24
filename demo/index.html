@@ -571,7 +571,7 @@ function vMarket() {
   hmCard();
   document.querySelectorAll('#page [data-ix]').forEach(b => b.onclick = () => openIndex(b.dataset.ix));
   if (PCX() && MK('fr')) { if (FR) frDraw(); if (FS) fsDraw(); if (!FR || Date.now() - FRT > 60000) frLoad(); }
-  if (PCX() && MK('heat') && M.heat && liveNeed(M.heat.date) && Date.now() - HLT > 55000) { HLT = Date.now();       // 12-03 당일 = PC 현재가 (1분마다)
+  if (PCX() && MK('heat') && M.heat && liveNeed(M.heat.date) && Date.now() - HLT > 25000) { HLT = Date.now();       // 12-03 당일 = PC 현재가 (1분마다)
     apiGet('/api/heatlive').then(j => { HLIVE = j && j.t && Object.keys(j.t).length ? j : null; HLERR = HLIVE ? '' : '현재가 없음'; hmCard(); }).catch(e => { HLERR = 'PC 연결 안 됨'; hmCard(); }); }
   document.querySelectorAll('[data-flp]').forEach(b => b.onclick = () => { LS.set('flp', b.dataset.flp); vMarket(); });
 
@@ -1401,8 +1401,8 @@ function livePaint() {
 }
 function liveOn() {
   if (!PCX() || document.hidden) return false;
-  const k = new Date(Date.now() + 9 * 36e5), d = k.getUTCDay(), m = k.getUTCHours() * 60 + k.getUTCMinutes();
-  return d >= 1 && d <= 5 && m >= 9 * 60 && m <= 15 * 60 + 35;
+  const k = new Date(Date.now() + 9 * 36e5), d = k.getUTCDay(), m = k.getUTCHours() * 60 + k.getUTCMinutes(), t = liveToday();
+  return d >= 1 && d <= 5 && !KHOL[t] && m >= 9 * 60 && (m <= 15 * 60 + 35 || (m < 20 * 60 && String((LISTS && LISTS.ts) || '') < t + ' 15:36'));      // 12-24 마감 뒤에도 저장 자료가 오늘 종가가 될 때까지
 }
 function liveToday() { return new Date(Date.now() + 9 * 36e5).toISOString().slice(0, 10); }
 function liveCodes() {
@@ -1413,17 +1413,21 @@ function liveCodes() {
   if (cur === 'hold' && TD.hold) (TD.hold.rows || []).forEach(r => r.code && c.add(r.code));
   return [...c].slice(0, 118);
 }
-function liveTick() {
-  if (LV.busy || !liveOn()) return;
-  const codes = liveCodes(), det = document.getElementById('detail'), ixOpen = det && det.style.display === 'block' && D.kind === 'index';
+function liveTick() {                 // 12-24 종목 화면 1초 · 목록 2초 (PC 가 키움 실시간 체결을 받아 둠), 마감 뒤 10초
+  const det = document.getElementById('detail');
+  if (LV.busy || !liveOn() || Date.now() - (LV.t0 || 0) < (!mktOpen() ? 9900 : det && det.style.display === 'block' ? 900 : 1900)) return;
+  const codes = liveCodes(), ixOpen = det && det.style.display === 'block' && D.kind === 'index';
   const wantIdx = cur === 'home' || cur === 'market' || ixOpen;
   if (!codes.length && !wantIdx) return;
-  LV.busy = true;
+  LV.busy = true; const vw = cur + (det && det.style.display) + codes.join(); LV.t0 = vw === LV.vw ? Date.now() : 0;
   apiGet('/api/live?codes=' + codes.join(',') + (wantIdx ? '&idx=1' : '')).then(j => {
     if (LV.day !== liveToday()) LV.q = {}; LV.day = liveToday(); LV.ts = j.ts; Object.assign(LV.q, j.q || {}); if (j.idx) LV.idx = j.idx;
-    liveApply(codes, wantIdx);
-  }).catch(() => {}).then(() => { LV.busy = false; });
+    const sg = JSON.stringify([j.q, j.idx]); if (sg === LV.sg && vw === LV.vw && Date.now() - (LV.ta || 0) < 10000) return;      // 바뀐 값이 없으면 다시 그리지 않음
+    LV.sg = sg; LV.vw = vw; LV.ta = LV.t0 = Date.now(); liveApply(codes, wantIdx);
+  }).catch(() => { LV.t0 = Date.now(); }).then(() => { LV.busy = false; });
 }
+const liveHold = () => Date.now() - (LV.tap || 0) < 500;      // 누르거나 넘기는 중에는 화면을 바꾸지 않음
+['pointerdown', 'pointerup', 'scroll', 'touchmove'].forEach(k => document.addEventListener(k, () => { LV.tap = Date.now(); }, {passive: true, capture: true}));
 function liveBar(bars, q) {           // 오늘 봉 고치기/붙이기 (bars = [날짜, 시, 고, 저, 종, 거래량])
   if (!bars || !bars.length) return null;
   const t = liveToday(), L = bars[bars.length - 1];
@@ -1473,7 +1477,7 @@ function liveApply(codes, wantIdx) {
     const key = D.list && D.list[0] && D.list[0].code, v = LV.idx[key];
     if (v) { const b = D.ix.bars, L = b[b.length - 1], t = liveToday(), ref = L[0] === t && b.length > 1 ? b[b.length - 2][4] : L[4], cv = sc100(v[0], ref); const q = [cv, v[1], L[0] === t ? L[1] : cv, cv, cv, null]; liveChart(liveBar(b, q)); livePx(cv, v[1]); const dl = document.getElementById('ixd'); if (dl) dl.textContent = D.ix.name + ' · 실시간 ' + LV.ts; }
   }
-  if (open || busyUI) return;
+  if (open || busyUI) return; if (liveHold()) { LV.sg = null; return; }
   if (cur === 'stocks') livePaint();
   if (cur === 'hold' && TD.hold) {
     (TD.hold.rows || []).forEach(r => { const q = LV.q[r.code]; if (!q) return; r.cur = q[0]; if (r.qty) r.eval = q[0] * r.qty; if (r.avg) r.ret = q[0] / r.avg - 1; if (q[1] != null) r.prev = q[0] / (1 + q[1] / 100); });
@@ -1484,7 +1488,7 @@ function liveApply(codes, wantIdx) {
     if (!TD.mkt && !TE.mkt) load('market.json').then(j => { TD.mkt = j; go(); }).catch(() => {}); else go();
   }
 }
-setInterval(liveTick, 5000);
+setInterval(liveTick, 500);
 let HPT = 0;                                  // 12-23 보유 자료: PC 가 켜져 있으면 1분마다 잔고를 바로 받음 (총자산·비중·평단)
 function holdPC() {
   if (USER || !PCX() || document.hidden || (cur !== 'home' && cur !== 'hold') || Date.now() - HPT < 60000) return;
