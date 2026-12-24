@@ -1150,7 +1150,12 @@ function chart() {
     pz.onpointerup = pz.onpointercancel = () => { y0 = null; }; }
   if (!IX) { S.cf = c3.addLineSeries({color: FOR, lineWidth: 2, priceLineVisible: false}); S.ci = c3.addLineSeries({color: INS, lineWidth: 2, priceLineVisible: false}); }
   const T = calc.times, n = data.length, ser = (arr, on) => T.map((t, i) => on && arr[i] != null ? {time: t, value: arr[i]} : {time: t});
-  S.candle.setData(T.map((t, i) => i < n ? {time: t, open: data[i].open, high: data[i].high, low: data[i].low, close: data[i].close} : {time: t}));
+  const cd = T.map((t, i) => i < n ? {time: t, open: data[i].open, high: data[i].high, low: data[i].low, close: data[i].close} : {time: t}), putC = () => S.candle.setData(cd.map(x => Object.assign({}, x)));
+  putC();
+  S.live = b => {                          // 12-24 오늘 봉 = 전체를 다시 넣음 (구름의 미래 날짜 때문에 update 는 늘 거부됨)
+    const v = {time: b[0], open: b[1], high: b[2], low: b[3], close: b[4]}; let i = T.indexOf(b[0]); if (i < 0) { i = cd.findIndex(x => String(x.time) > b[0]); if (i < 0) i = cd.length; cd.splice(i, 0, v); T.splice(i, 0, b[0]); } else cd[i] = v;
+    if (i < n) Object.assign(data[i], {open: b[1], high: b[2], low: b[3], close: b[4]}); putC();
+  };
   const dark = document.documentElement.classList.contains('dark'), cc = css('--cloud'), bg = css('--card');
   if (!IX) { S.cA.applyOptions({topColor: cc, bottomColor: cc}); S.cB.applyOptions({topColor: bg, bottomColor: bg}); }
   const hiC = calc.A.map((a, i) => a == null || calc.B[i] == null ? null : Math.max(a, calc.B[i])), loC = calc.A.map((a, i) => a == null || calc.B[i] == null ? null : Math.min(a, calc.B[i]));
@@ -1440,7 +1445,7 @@ function liveBar(bars, q) {           // 오늘 봉 고치기/붙이기 (bars = 
 }
 function liveChart(b) {
   if (!b || D.tf !== 'd' || !D.S || !D.S.candle) return;
-  try { D.S.candle.update({time: b[0], open: b[1], high: b[2], low: b[3], close: b[4]}); } catch (e) {}
+  try { D.S.live(b); } catch (e) { console.warn('오늘 봉', e.message); }
   try { if (D.S.vol && b[5] != null) D.S.vol.update({time: b[0], value: b[5], color: b[4] >= b[1] ? css('--up') + '66' : css('--down') + '66'}); } catch (e) {}
 }
 function livePx(cur, ch) {
