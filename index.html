@@ -195,8 +195,7 @@ function vHome() {
   const D = HOME, g = D.gate, st = g ? g.state : null, s = SIG[st] || ['#8b95a1', '-'];
   let h = `<div class="hd"><h1>홈</h1><div class="r"><span class="small">${esc(D.label || D.ts)}</span><button class="ib" data-act="tabs" aria-label="탭 편집">${GEAR}</button><button class="ib" data-act="dark" aria-label="다크 모드">${MOON}</button></div></div>`;
   h += searchHTML('종목 검색');
-  const age = (Date.now() - new Date(D.ts.replace(' ', 'T') + ':00+09:00')) / 36e5;
-  if (age > 80) h += `<div class="warn">마지막 자료가 ${esc(D.ts)} 입니다. 봇이 꺼져 있었거나 업로드가 실패했을 수 있습니다.</div>`;
+  if (D.ts.slice(0, 10) < lastTD()) h += `<div class="warn">마지막 자료가 ${esc(D.ts)} 입니다. 봇이 꺼져 있었거나 업로드가 실패했을 수 있습니다.</div>`;
   const tile = (n, x) => x ? `<div class="tile" data-ix="${n === '코스피' ? 'kospi' : 'kosdaq'}" style="cursor:pointer"><div class="small">${n} ›</div><b style="color:${x.above ? 'var(--up)' : 'var(--down)'}">20일선 ${pct(x.d)}</b></div>` : '';
   h += sigCard(g ? st : null, g && g.days, g && g.intraday, g && g.ks, g && g.kq);
   h += macroBar();
@@ -243,7 +242,24 @@ function rsTier(v) {     // 제미나이 명세 A(라이트)·B(다크): [배경
 function rsBox(v, inl) { const [bg, fg] = rsTier(v); return `<${inl ? 'span' : 'div'} class="rs" style="background:${bg}${inl ? ';display:inline-flex' : ''}"><i style="color:${fg}">RS</i><b style="color:${fg}">${v == null ? '-' : Math.round(v)}</b></${inl ? 'span' : 'div'}>`; }
 const SV = {flt: LS.get('sflt', []), rkp: 'w', mode: LS.get('smode', 'date'), date: null, grp: 'all', open: LS.get('sopen', {})};
 function stars() { return LS.get('stars', []); }
-function starSync() { if (PCX()) apiGet('/api/stars?set=' + stars().join(',')).catch(() => {}); }   // 11-30 관심 종목 가격 알림용
+const starSend = () => { const s = stars().join(','); return apiGet('/api/stars?set=' + s).then(() => { if (stars().join(',') === s) LS.set('star_d', 0); }); };      // 11-30 관심 종목 가격 알림용
+function starSync() { LS.set('star_d', 1); if (PCX()) starSend().catch(() => {}); }                  // 별을 바꿨을 때 (못 보냈으면 다음에 보냄)
+function starPull() {                 // 2027-01-03 켤 때: PC 목록을 받아 맞춤 (처음 한 번은 합치고, 못 보낸 변경이 있으면 보냄)
+  if (!PCX()) return; const d = LS.get('star_d', null); if (d === 1) return void starSend().catch(() => {});
+  apiGet('/api/stars').then(j => { if (!j || !Array.isArray(j.codes) || LS.get('star_d', null) === 1) return; const a = stars(), b = d == null ? [...new Set(a.concat(j.codes))] : j.codes; LS.set('stars', b); LS.set('star_d', 0);
+    if (d == null && b.length > j.codes.length) starSend().catch(() => LS.set('star_d', 1));
+    if (b.slice().sort().join() !== a.slice().sort().join() && cur === 'stocks' && SV.mode === 'star' && SV.q == null && !document.querySelector('.sheet')) vStocks(); }).catch(() => {});
+}
+// 종목 메모도 PC 에 사본 (새로 고친 쪽이 이김)
+const memoAll = () => { const o = {}; try { for (let i = 0; i < localStorage.length; i++) { const k = localStorage.key(i); if (/^memo_[0-9A-Z]{6}$/.test(k)) { let m = LS.get(k, null); if (typeof m === 'string') m = {why: m}; if (m && (m.t || m.why || m.stop || m.plan)) o[k.slice(5)] = m; } } } catch (e) {} return o; };
+async function memoSend(m) { if (!API || !KEY || DEMO || !Object.keys(m).length) return; const r = await fetch(API + '/api/memo', {method: 'POST', headers: {'X-Key': KEY}, body: JSON.stringify({m})}); if (!r.ok) throw new Error('메모 ' + r.status); }
+function memoSync() {
+  if (!PCX() || DEMO) return;
+  apiGet('/api/memo').then(j => { const L = memoAll(), R = (j && j.m) || {}, up = {}; if (!j || !j.m) return;
+    Object.entries(R).forEach(([c, v]) => { if ((v.t || 0) > ((L[c] || {}).t || 0) && !(L[c] && !L[c].t)) LS.set('memo_' + c, v); });
+    Object.entries(L).forEach(([c, v]) => { if (!R[c] || (v.t || 1) > (R[c].t || 0)) up[c] = Object.assign({t: 1}, v); }); return memoSend(up); }).catch(() => {});
+}
+let MEMOT = null; const memoEdit = c => { clearTimeout(MEMOT); MEMOT = setTimeout(() => { const m = LS.get('memo_' + c, null); if (m) memoSend({[c]: m}).catch(() => {}); }, 1500); };
 // 종목 검색: 입력칸은 다시 그리지 않고(한글 조합 유지) 아래 목록만 바꿈
 let MASTER = null;
 function latestMap() { const m = {}; ((LISTS && LISTS.days) || []).slice().reverse().forEach(d => d.items.forEach(it => { m[it.code] = Object.assign({}, it, {date: d.date}); })); return m; }
@@ -629,13 +645,14 @@ function vHold() {
 
 let PERF = LS.get('perf_p', 'ytd');
 function perfHTML(RC) {
+  if (RC.acct && RC.acct.per && !RC.acct.per[PERF]) PERF = ['ytd', 'ly', '1y', '6m', '3m', '1m'].find(k => RC.acct.per[k]) || PERF;
   const A = RC.acct, PK = A && A.per && A.per[PERF];
   if (A && A.pts && A.pts.length > 3 && PK) {   // 키움 계좌 수익 (kt00016) — 키움 앱과 같은 계산
     const g = (TD.mkt && TD.mkt.gate) || [], km = {}, qm = {}; let pk = null, pq = null;
     g.forEach(r => { const a = sc100(r[1], pk), b = sc100(r[3], pq); km[r[0]] = a; qm[r[0]] = b; pk = a || pk; pq = b || pq; });
-    const fs = `${PK.fr.slice(0, 4)}-${PK.fr.slice(4, 6)}-${PK.fr.slice(6)}`, P = A.pts, i0 = P.findIndex(x => x[0] >= fs), W = P.slice(Math.max(0, i0));
-    const s0 = i0 > 0 ? P[i0 - 1][1] : 0, base = PK.base || 1, my = W.map(x => [x[0], (x[1] - s0) / base * 100]);
-    const dk = Object.keys(km).filter(d => d >= fs).sort(), k0 = km[Object.keys(km).filter(d => d < fs).sort().pop()] || km[dk[0]], q0 = qm[Object.keys(qm).filter(d => d < fs).sort().pop()] || qm[dk[0]];
+    const fs = `${PK.fr.slice(0, 4)}-${PK.fr.slice(4, 6)}-${PK.fr.slice(6)}`, te = PK.to ? `${PK.to.slice(0, 4)}-${PK.to.slice(4, 6)}-${PK.to.slice(6)}` : '9999', P = A.pts.filter(x => x[0] <= te), i0 = P.findIndex(x => x[0] >= fs), W = i0 < 0 ? [] : P.slice(i0);
+    const s0 = W.length && PK.prft != null ? W[W.length - 1][1] - PK.prft : 0, base = PK.base || 1, my = W.map(x => [x[0], (x[1] - s0) / base * 100]);
+    const dk = Object.keys(km).filter(d => d >= fs && d <= te).sort(), k0 = km[Object.keys(km).filter(d => d < fs).sort().pop()] || km[dk[0]], q0 = qm[Object.keys(qm).filter(d => d < fs).sort().pop()] || qm[dk[0]];
     const ks = dk.map(d => [d, (km[d] / k0 - 1) * 100]), qs = dk.filter(d => qm[d]).map(d => [d, (qm[d] / q0 - 1) * 100]);
     const pv = v => v == null ? '-' : (v >= 0 ? '+' : '−') + Math.abs(v).toFixed(2) + '%', lp = a => a && a.length ? a[a.length - 1][1] : null, pnl = PK.prft || 0;
     PERFD = {my, ks, qs};
@@ -644,7 +661,7 @@ function perfHTML(RC) {
       <div class="small" style="margin-top:2px">${fs.replace(/-/g, '.')} ~ ${last.replace(/-/g, '.')} <b style="color:${pnl >= 0 ? 'var(--up)' : 'var(--down)'}">${pv(PK.rt)}</b></div>
       <div style="display:flex;gap:14px;margin-top:10px;font-size:13px;font-weight:600"><span><span style="color:#3b4fd9">●</span> 내 계좌</span><span><span style="color:#e0709a">●</span> 코스피 ${pv(lp(ks))}</span><span><span style="color:#5cbf86">●</span> 코스닥 ${pv(lp(qs))}</span></div>
       <div id="r_perf" style="height:230px;margin-top:8px"></div>
-      <div class="seg" style="margin-top:8px">${[['1y', '1년'], ['ytd', '올해'], ['6m', '6개월'], ['3m', '3개월'], ['1m', '1개월']].map(([k, t]) => `<button class="${PERF === k ? 'on' : ''}" data-perf="${k}">${t}</button>`).join('')}</div></section>`;
+      <div class="seg" style="margin-top:8px;grid-auto-flow:column;grid-auto-columns:1fr;grid-template-columns:none">${[['1y', '1년'], ...(A.per.ytd ? [['ytd', '올해']] : []), ...(A.per.ly ? [['ly', '작년']] : []), ['6m', '6개월'], ['3m', '3개월'], ['1m', '1개월']].map(([k, t]) => `<button class="${PERF === k ? 'on' : ''}" data-perf="${k}">${t}</button>`).join('')}</div></section>`;
   }
   const E = RC.equity; if (!E || E.length < 5) return '';
   const g = (TD.mkt && TD.mkt.gate) || [], km = {}, qm = {}; let pk = null, pq = null;
@@ -674,12 +691,13 @@ function ruleCard(T) {      // 11-30 규칙 준수 vs 위반 (완료 매매 t = 
   const ym = new Date(Date.now() + 9 * 36e5).toISOString().slice(0, 7), V = RULEP === 'mon' ? T.filter(t => String(t[1]).startsWith(ym)) : T;
   const st = a => { if (!a.length) return null; const w = a.filter(t => (t[3] || 0) > 0), l = a.filter(t => (t[3] || 0) < 0);
     const aw = w.length ? w.reduce((s, t) => s + t[3], 0) / w.length : 0, al = l.length ? Math.abs(l.reduce((s, t) => s + t[3], 0) / l.length) : 0;
-    const pnl = a.reduce((s, t) => s + (t[3] || 0), 0), cost = a.reduce((s, t) => s + (t[4] ? Math.abs(t[3] / t[4]) : 0), 0);
-    return {n: a.length, win: w.length / a.length * 100, pf: al ? aw / al : null, cum: cost ? pnl / cost * 100 : null}; };
+    const pnl = a.reduce((s, t) => s + (t[3] || 0), 0);
+    return {n: a.length, win: w.length / a.length * 100, pf: al ? aw / al : null, pnl, avg: a.reduce((s, t) => s + (t[4] || 0), 0) / a.length * 100}; };      // 2027-01-03 손익 ÷ 매수금액 합(−0.2%)은 위반 손실이 작아 보여 원·한 건 평균으로
+  const won = v => (v >= 0 ? '+' : '−') + (Math.abs(v) >= 1e4 ? Math.round(Math.abs(v) / 1e4).toLocaleString('ko-KR') + '만원' : fmt(Math.abs(v)) + '원'), sg = v => v >= 0 ? 'var(--up)' : 'var(--down)';
   const kv = (k, v, c) => `<div style="display:flex;justify-content:space-between;align-items:baseline;margin-top:6px"><span style="font-size:12px;color:var(--ink2)">${k}</span><b style="font-size:14px;${c ? 'color:' + c : ''}">${v}</b></div>`;
   const tile = (lab, col, x) => `<div class="tile"><div style="display:flex;justify-content:space-between;align-items:center"><span style="font-size:13px;font-weight:700"><span style="color:${col}">●</span> ${lab}</span><b style="font-size:13px">${x ? x.n + '건' : '0건'}</b></div>
-    ${x ? kv('승률', x.win.toFixed(1) + '%') + kv('손익비', x.pf == null ? '-' : x.pf.toFixed(2)) + kv('누적 손익', x.cum == null ? '-' : (x.cum >= 0 ? '+' : '−') + Math.abs(x.cum).toFixed(1) + '%', x.cum == null ? 'var(--ink3)' : x.cum >= 0 ? 'var(--up)' : 'var(--down)')
-      : kv('승률', '-', 'var(--ink3)') + kv('손익비', '-', 'var(--ink3)') + kv('누적 손익', '-', 'var(--ink3)')}</div>`;
+    ${x ? kv('승률', x.win.toFixed(1) + '%') + kv('손익비', x.pf == null ? '-' : x.pf.toFixed(2)) + kv('한 건 평균', (x.avg >= 0 ? '+' : '−') + Math.abs(x.avg).toFixed(1) + '%', sg(x.avg)) + kv('손익 합계', won(x.pnl), sg(x.pnl))
+      : kv('승률', '-', 'var(--ink3)') + kv('손익비', '-', 'var(--ink3)') + kv('한 건 평균', '-', 'var(--ink3)') + kv('손익 합계', '-', 'var(--ink3)')}</div>`;
   return `<section><div style="display:flex;justify-content:space-between;align-items:center"><b style="font-size:16px">규칙 성과</b><div class="chips">${[['mon', '이번 달'], ['all', '전체']].map(([k, t]) => `<button class="chip ${RULEP === k ? 'on' : ''}" data-rulep="${k}">${t}</button>`).join('')}</div></div>
     <div class="grid2" style="margin-top:12px">${tile('규칙 준수', 'var(--good)', st(V.filter(t => !t[5])))}${tile('규칙 위반', 'var(--bad)', st(V.filter(t => t[5])))}</div></section>`;
 }
@@ -784,15 +802,32 @@ async function loadStock() {
   el.scrollTop = 0;
   el.innerHTML = dHead(it.name, '-') + '<p class="empty" style="padding:20px">불러오는 중...</p>';
   bindHead();
-  try { STOCKS[it.code] = STOCKS[it.code] || await load('stocks/' + it.code + '.json'); }
+  try { STOCKS[it.code] = STOCKS[it.code] || await pullStock(it.code); }
   catch (e) {
     if (!PCX()) { el.innerHTML = dHead(it.name, '-') + `<div class="warn">${e.message.indexOf('아직') >= 0 ? 'PC 조회 창구가 꺼져 있어 이 종목은 볼 수 없습니다. 봇이 켜져 있는지 확인해 주세요.' : errMsg(e)}</div>`; bindHead(); return; }
-    el.innerHTML = dHead(it.name, '-') + '<p class="empty" style="padding:20px">PC에서 키움 자료 받는 중… (처음엔 10초 정도)</p>'; bindHead();
-    try { STOCKS[it.code] = await apiGet('/api/stock?code=' + it.code); }
-    catch (e2) { el.innerHTML = dHead(it.name, '-') + `<div class="warn">PC 조회 실패: ${esc(e2.message)}<br>봇과 PC가 켜져 있는지 확인해 주세요.</div>`; bindHead(); return; }
-    if (D.list[D.i] !== it) return;
+    if (D.list[D.i] === it) { el.innerHTML = dHead(it.name, '-') + `<div class="warn">PC 조회 실패: ${esc(e.message)}<br>봇과 PC가 켜져 있는지 확인해 주세요.</div>`; bindHead(); }
+    return;
   }
-  D.s = STOCKS[it.code]; renderDetail();
+  if (D.list[D.i] !== it) return;
+  D.s = STOCKS[it.code]; renderDetail(); if (D.s.part) fillStock(it.code);
+  setTimeout(() => { if (D.list[D.i] === it) [1, -1].forEach(k => { const x = D.list[D.i + k]; if (x && !STOCKS[x.code]) pullStock(x.code).then(j => { STOCKS[x.code] = STOCKS[x.code] || j; }).catch(() => {}); }); }, 700);      // 옆 종목도 미리
+}
+// 2027-01-03 목록·보유 종목 = 올라온 파일, 그 밖 = PC (장 끝난 뒤 미리 받아 둔 것, 없으면 일봉만 먼저 → part)
+const isUp = c => !LISTS || (LISTS.days || []).some(d => d.items.some(x => x.code === c)) || !!(TD.hold && (TD.hold.rows || []).some(r => r.code === c));
+async function pullStock(c) {
+  const file = () => load('stocks/' + c + '.json'), up = isUp(c); await apiReady();
+  if (up || !PCX()) { try { return await file(); } catch (e) { if (!PCX()) throw e; } }
+  try { return await apiGet('/api/stock?code=' + c + '&fast=1'); } catch (e) { if (up) throw e; return file().catch(() => { throw e; }); }
+}
+const FILL = {};
+function fillStock(c) {                 // 나머지(수급·월봉)를 받아 조용히 바꿈
+  if (FILL[c]) return; FILL[c] = 1;
+  apiGet('/api/stock?code=' + c).then(j => { STOCKS[c] = j; let n = 0;
+    const put = () => { const el = document.getElementById('detail'); if (el.style.display !== 'block' || D.kind === 'index' || !D.s || D.s.code !== c || D.s === j) return;
+      if ((document.querySelector('.sheet') || /INPUT|TEXTAREA|SELECT/.test((document.activeElement || {}).tagName || '') || Date.now() - (LV.tap || 0) < 900) && n++ < 60) return setTimeout(put, 500);
+      const y = el.scrollTop, tf = D.tf, r = D.c1 && tf === 'd' ? D.c1.timeScale().getVisibleLogicalRange() : null; killCharts(); D.s = j; renderDetail(); el.scrollTop = y;
+      if (r && D.c1) try { D.c1.timeScale().setVisibleLogicalRange(r); } catch (e) {} };
+    put(); }).catch(() => { if (D.s && D.s.code === c) { D.s.part = 0; } }).then(() => { delete FILL[c]; });
 }
 function dHead(name, code) {
   const on = stars().includes(D.list[D.i].code);
@@ -1030,14 +1065,14 @@ function renderDetail() {
     <section data-st="c"><div style="display:flex;justify-content:space-between;align-items:baseline"><b style="font-size:15px">수급 오실레이터</b>
       ${k.osc2 != null ? `<span style="font-size:13px;font-weight:700;color:${k.osc2 >= 0 ? 'var(--up)' : 'var(--down)'}">P${Math.round(k.osc2_p)} · ${k.osc2 >= 0 ? '+' : ''}${k.osc2.toFixed(3)}%</span>`
         : k.osc == null ? '' : `<span style="font-size:13px;font-weight:700;color:${k.vacant ? 'var(--down)' : 'var(--up)'}">${k.vacant ? '빈집' : '보유 중'} · ${k.osc.toFixed(2)}%</span>`}</div>
-      ${(s.osc2 && s.osc2.length) || (s.osc && s.osc.length) ? '<div id="c4"></div>' : '<p class="empty">수급 자료 없음</p>'}
+      ${(s.osc2 && s.osc2.length) || (s.osc && s.osc.length) ? '<div id="c4"></div>' : `<p class="empty">${s.part ? '불러오는 중...' : '수급 자료 없음'}</p>`}
       ${s.osc2 && s.osc2.length && k.osc != null ? `<div class="small" style="margin-top:6px;display:flex;justify-content:space-between"><span>120일 누적</span><b style="color:${k.vacant ? 'var(--down)' : 'var(--up)'}">${k.vacant ? '빈집 ' : ''}${k.osc.toFixed(2)}%</b></div>` : ''}</section>
     <section id="anbox" data-st="a"></section>
     <section data-st="m"><div style="font-size:15px;font-weight:700;margin-bottom:8px">내 메모</div>
       ${(() => { let m = LS.get('memo_' + s.code, ''); if (typeof m === 'string') m = {why: m}; return [['why', '매수 근거'], ['stop', '손절 기준'], ['plan', '익절·이탈 계획']].map(([k2, t]) => `<div style="font-size:12.5px;font-weight:700;color:var(--ink2);margin:${k2 === 'why' ? 0 : 10}px 0 4px">${t}</div><textarea data-memo="${k2}" style="min-height:56px">${esc(m[k2] || '')}</textarea>`).join(''); })()}</section>
     <div class="dnav"><button data-p>‹ 이전</button><span class="small">${esc(s.ts || '')} 자료</span><button data-n>다음 ›</button></div>`;
   bindHead();
-  el.querySelectorAll('[data-memo]').forEach(t => t.oninput = () => { const o = {}; el.querySelectorAll('[data-memo]').forEach(x => o[x.dataset.memo] = x.value); LS.set('memo_' + s.code, o); });   // 12-03 메모 3칸
+  el.querySelectorAll('[data-memo]').forEach(t => t.oninput = () => { const o = {}; el.querySelectorAll('[data-memo]').forEach(x => o[x.dataset.memo] = x.value); o.t = Date.now(); LS.set('memo_' + s.code, o); memoEdit(s.code); });   // 12-03 메모 3칸
   el.querySelector('[data-p]').onclick = () => go(-1); el.querySelector('[data-n]').onclick = () => go(1);
   el.querySelectorAll('[data-tf]').forEach(x => x.onclick = () => { D.tf = x.dataset.tf; killCharts(); D.kind === 'index' ? renderIndex() : renderDetail(); });
   let sx = null, sy = null; const di = el.querySelector('#dinfo');
@@ -1408,7 +1443,7 @@ function livePaint() {
 function liveOn() {
   if (!PCX() || document.hidden) return false;
   const k = new Date(Date.now() + 9 * 36e5), d = k.getUTCDay(), m = k.getUTCHours() * 60 + k.getUTCMinutes(), t = liveToday();
-  return d >= 1 && d <= 5 && !KHOL[t] && m >= 9 * 60 && (m <= 15 * 60 + 35 || (m < 20 * 60 && String((LISTS && LISTS.ts) || '') < t + ' 15:36'));      // 12-24 마감 뒤에도 저장 자료가 오늘 종가가 될 때까지
+  return d >= 1 && d <= 5 && !KHOL[t] && m >= openMin(t) && (m <= 15 * 60 + 35 || (m < 20 * 60 && String((LISTS && LISTS.ts) || '') < t + ' 15:36'));      // 12-24 마감 뒤에도 저장 자료가 오늘 종가가 될 때까지
 }
 function liveToday() { return new Date(Date.now() + 9 * 36e5).toISOString().slice(0, 10); }
 function liveCodes() {
@@ -1434,6 +1469,8 @@ function liveTick() {                 // 12-24 종목 화면 1초 · 목록 2초
   }).catch(() => { LV.t0 = Date.now(); }).then(() => { LV.busy = false; });
 }
 const liveLab = () => mktOpen() ? '실시간 ' + LV.ts : liveToday().slice(5) + ' 종가';
+function lastTD() {                                          // 2027-01-03 자료가 있어야 할 마지막 거래일 (그날 17시부터)
+  const k = new Date(Date.now() + 9 * 36e5), ok = d => d.getUTCDay() % 6 && !KHOL[d.toISOString().slice(0, 10)]; if (!ok(k) || k.getUTCHours() < 17) do k.setUTCDate(k.getUTCDate() - 1); while (!ok(k)); return k.toISOString().slice(0, 10); }
 const liveHold = () => Date.now() - (LV.tap || 0) < 500;      // 누르거나 넘기는 중에는 화면을 바꾸지 않음
 ['pointerdown', 'pointerup', 'scroll', 'touchmove'].forEach(k => document.addEventListener(k, () => { LV.tap = Date.now(); }, {passive: true, capture: true}));
 function liveBar(bars, q) {           // 오늘 봉 고치기/붙이기 (bars = [날짜, 시, 고, 저, 종, 거래량])
@@ -1522,7 +1559,8 @@ function frLoad() {
 // ── 12-02 시장 히트맵 (섹터 ETF → 영웅문 큰 틀 12, 표시용) · 투자자 점수 (같은 시각 최근 20거래일 대비 백분위 −100~+100)
 let HLT = 0, HLERR = '';
 let HM = Object.assign({p: 0, m: 'r', v: 'map', s: 'cap'}, LS.get('hm2', {})), HLIVE = null, FS = null, FSM = 'kospi', FSO = null;
-function mktOpen() { const d = new Date(Date.now() + 9 * 3600e3), w = d.getUTCDay(), m = d.getUTCHours() * 100 + d.getUTCMinutes(); return w > 0 && w < 6 && !KHOL[d.toISOString().slice(0, 10)] && m >= 900 && m <= 1535; }
+function mktOpen() { const d = new Date(Date.now() + 9 * 3600e3), w = d.getUTCDay(), m = d.getUTCHours() * 100 + d.getUTCMinutes(); return w > 0 && w < 6 && !KHOL[d.toISOString().slice(0, 10)] && m >= (openMin(d.toISOString().slice(0, 10)) === 600 ? 1000 : 900) && m <= 1535; }
+function openMin(t) { const [y, m, d] = t.split('-').map(Number); if (m !== 1) return 540; for (let i = 1; i < d; i++) { const x = new Date(Date.UTC(y, 0, i)), w = x.getUTCDay(); if (w > 0 && w < 6 && !KHOL[x.toISOString().slice(0, 10)]) return 540; } return 600; }      // 2027-01-03 새해 첫 거래일은 10:00 개장
 function liveNeed(day) { const d = new Date(Date.now() + 9 * 3600e3), w = d.getUTCDay(), t = liveToday(); return mktOpen() || (w > 0 && w < 6 && !KHOL[t] && d.getUTCHours() >= 9 && String(day || '') < t); }   // 12-24 올라온 자료가 어제 종가면 마감 뒤에도 PC 의 오늘 값
 function sqz(items, x, y, w, h) {          // squarified treemap: items [{v, ...}] → [{...item, x, y, w, h}]
   const out = [], tot = items.reduce((a, b) => a + b.v, 0); if (!tot || w <= 0 || h <= 0) return out;
@@ -1906,7 +1944,7 @@ document.addEventListener('click', e => { if (e.target.closest && e.target.close
 
 // ── 11-30 같은 섹터 2종목 비교
 const CMP = {on: false, sel: []};
-function getStock(code) { return STOCKS[code] ? Promise.resolve(STOCKS[code]) : load('stocks/' + code + '.json').catch(e => PCX() ? apiGet('/api/stock?code=' + code) : Promise.reject(e)).then(j => (STOCKS[code] = j)); }
+function getStock(code) { const s = STOCKS[code]; return (s && !s.part ? Promise.resolve(s) : pullStock(code).then(j => j.part ? apiGet('/api/stock?code=' + code) : j)).then(j => (STOCKS[code] = j)); }
 function cmpVals(s, it) {
   const v = viewCalc(s) || {}, k = s.checks || {}, tags = (it && it.tags || []).concat(k.tags || []).join(' ');
   const cm = tags.match(/컨센[^0-9+\-−]*([+\-−]?\d+)/);
@@ -1977,7 +2015,7 @@ if (GO && GO[1] === 't' && TABS[GO[2]]) cur = GO[2];
 show();
 let API = null;
 load('api.json').then(j => { API = j && j.url; if (API && D.s && D.s.code && document.getElementById('anbox')) { anDraw(D.s.code); buyBtn(); } }).catch(() => {});
-setTimeout(() => apiReady().then(ok => { if (ok) starSync(); }), 1500);
+setTimeout(() => apiReady().then(ok => { if (ok) { starPull(); memoSync(); } }), 1500);
 function apiReady() { return API ? Promise.resolve(PCX()) : load('api.json').then(j => { API = j && j.url; return PCX(); }).catch(() => false); }
 async function apiGet(p) { if (!API || !KEY) throw new Error('NOAPI'); const r = await fetch(API + p, {headers: USER ? {'X-Key': KEY, 'X-User': USER} : {'X-Key': KEY}, cache: 'no-store'}); const j = await r.json().catch(() => ({})); if (!r.ok) throw new Error(j.err || ('PC 응답 ' + r.status)); return j; }
 if (GO && GO[1] === 's') { const c = GO[2]; const go = () => { const x = MASTER ? Object.entries(MASTER).find(e => e[1] === c) : null; openDetail([{code: c, name: (x && x[0]) || c}], 0, '알림'); }; setTimeout(() => apiReady().then(go), 800); }
