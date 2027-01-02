@@ -90,6 +90,12 @@ button:active,.row:active,.chip:active,.tile:active,.mtile:active,[data-cat]:act
 .ccard{margin:8px 0 0;background:var(--card);border:0;border-radius:0;padding:16px 12px 10px}
 .legend{display:flex;flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;gap:10px;margin:8px 4px 4px;font-size:12px;white-space:nowrap}.legend::-webkit-scrollbar{display:none}
 .legend span{cursor:pointer;font-weight:700}.legend span.off{opacity:.3;text-decoration:line-through}
+.pt-y{display:inline-block;width:8px;height:10px;border:2px solid #ffc400;border-radius:1px;box-sizing:content-box;vertical-align:-2px;margin-right:4px}
+.pt-b{display:flex;justify-content:space-between;align-items:center;gap:8px;width:100%;min-height:42px;padding:0 14px;margin:4px 0 8px;border:0;border-radius:12px;background:var(--line2);color:var(--ink);font:inherit;text-align:left;cursor:pointer}.pt-b b{font-size:14px;white-space:nowrap}.pt-b span{font-size:13px;font-weight:700;color:#8b5cf6;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.pt-b.on{background:#8b5cf6;color:#fff}.pt-b.on span{color:#fff}
+.pt-c{display:flex;gap:6px;margin:0 0 8px;overflow-x:auto;scrollbar-width:none}.pt-c .chip{flex:none;white-space:nowrap}
+.pt-h{font-size:15px;font-weight:700;margin:16px 4px 6px}.pt-l{margin-top:10px}.pt-r{position:relative;padding:11px 12px;border-radius:12px;cursor:pointer}.pt-r.on{background:rgba(139,92,246,.12)}.pt-r .a{display:flex;justify-content:space-between;align-items:baseline;gap:8px}.pt-r b{font-size:15px;white-space:nowrap}.pt-r em{font-style:normal;font-size:13px;font-weight:600;text-align:right}.pt-r>span{display:block;font-size:13px;color:var(--ink2);margin-top:3px}.pt-r button{min-height:40px;margin-top:6px;padding:0 14px;border:0;border-radius:10px;background:var(--line2);color:var(--ink);font:inherit;font-size:13px;font-weight:700}.pt-r:not(.on) button{display:none}
+.pt-m{width:100%;min-height:42px;border:0;background:none;color:var(--ink2);font:inherit;font-size:14px;font-weight:700}
+.pt-t>div{display:flex;align-items:baseline;gap:8px;padding:7px 4px;border-bottom:1px solid var(--line2);font-size:14px}.pt-t>div:last-child{border:0}.pt-t span{flex:none;min-width:84px;font-weight:600}.pt-t b{white-space:nowrap}.pt-t em{margin-left:auto;font-style:normal;font-size:13px;color:var(--ink2);text-align:right}
 .cw{position:relative;height:340px}#c1{position:absolute;inset:0}#c3{height:120px}
 .lab{font-size:12px;font-weight:700;color:var(--ink3);margin:10px 4px 2px;display:flex;justify-content:space-between}
 #bc{position:absolute;right:4px;top:2px;z-index:4;font-size:10.5px;font-weight:700;color:var(--ink2);background:var(--card);border:1px solid var(--line);border-radius:6px;padding:1px 6px;pointer-events:none}
@@ -787,7 +793,7 @@ function vTabs() {
 }
 
 // ── 종목 상세
-const SHOW = Object.assign({ma: MA.map(() => true), vma: VMA.map(() => true), envU: true, envD: true, cloud: true}, LS.get('chart_show', {}));
+const SHOW = Object.assign({ma: MA.map(() => true), vma: VMA.map(() => true), envU: true, envD: true, cloud: true, vx: true}, LS.get('chart_show', {}));
 let D = {list: [], i: 0, label: '', tf: 'd', s: null, c1: null, c3: null, S: {}, data: null, calc: null};
 function killCharts() { [D.c1, D.c3, D.c4].forEach(c => c && c.remove()); D.c1 = D.c3 = D.c4 = null; }
 function closeDetail(quiet) { document.getElementById('detail').style.display = 'none'; document.body.style.overflow = ''; closeSheet();
@@ -1057,10 +1063,10 @@ function renderDetail() {
     <div class="ccard" data-st="c"><div style="display:flex;justify-content:space-between;align-items:center;padding:0 4px">
       <div class="chips">${TF.map(([k, t]) => `<button class="chip ${D.tf === k ? 'on' : ''}" data-tf="${k}">${t}</button>`).join('')}</div></div>
       <div class="legend" id="legend"></div>
-      
+      <div id="patbtn"></div>
       <div class="cw"><div id="c1"></div><div class="pz" id="pz"></div><div id="tip"></div></div>
       <div class="lab"><span><i style="display:inline-block;width:10px;height:3px;background:${FOR};vertical-align:middle"></i> 외국인 <i style="display:inline-block;width:10px;height:3px;background:${INS};vertical-align:middle;margin-left:6px"></i> 기관 · 누적 순매수 (${{d: '120일', w: '26주', m: '월봉 없음', y: '년봉 없음'}[D.tf]})</span><span>억 원</span></div>
-      <div id="c3"></div><div class="grid2" id="fsum" style="margin-top:8px"></div>
+      <div id="c3"></div><div id="patbox"></div><div class="grid2" id="fsum" style="margin-top:8px"></div>
       <div class="credit">차트: <a href="https://www.tradingview.com/" target="_blank" rel="noopener">TradingView Lightweight Charts</a></div></div>
     <section data-st="r"><div style="font-size:15px;font-weight:700;margin-bottom:10px">우리 점검 <span class="small" style="font-weight:500">${esc(gate)}</span></div>
       <div class="grid2">${ckc('20일선', k.d20_ok, k.d20 == null ? '-' : pct(k.d20) + (k.d20_ok ? ' 위' : ' 아래'))}${ckc('52주 신고가', k.hi52_ok, k.hi52 == null ? '-' : pct(k.hi52, 0) + (k.hi52 >= -0.005 ? ' · 신고가' : ''))}
@@ -1231,6 +1237,7 @@ function chart() {
     });
     };
   c1.timeScale().subscribeVisibleLogicalRangeChange(r => { cancelAnimationFrame(raf); raf = requestAnimationFrame(() => { if (D.c1 === c1) hilo(r); }); });      // 2027-01-03 그 사이 닫힌 차트에는 그리지 않음
+  if (!IX && !calc.cum.some(Boolean)) c3.addLineSeries({lineVisible: false, lastValueVisible: false, priceLineVisible: false, crosshairMarkerVisible: false, autoscaleInfoProvider: () => null}).setData(data.map(x => ({time: x.time, value: 0})));      // 2027-01-03 수급이 아직 없을 때 차트가 맨 앞 구간으로 열리던 것
   const CH = IX ? [c1] : [c1, c3];
   CH.forEach(c => c.timeScale().setVisibleLogicalRange({from: Math.max(-2, n - show), to: n + (per === 'd' ? 12 : per === 'y' ? 4 : 8)}));
   let lock = false;
@@ -1242,11 +1249,12 @@ function chart() {
   const draw = () => { lg.innerHTML = MA.map(([k, col], i) => `<span data-l="ma${i}" class="${SHOW.ma[i] ? '' : 'off'}" style="color:${col}">${k}</span>`).join('') + (IX ? '' :
     `<span data-l="envU" class="${SHOW.envU ? '' : 'off'}" style="color:${ENVU}">저항선</span><span data-l="envD" class="${SHOW.envD ? '' : 'off'}" style="color:${ENVD}">지지선</span>` +
     `<span data-l="cloud" class="${SHOW.cloud ? '' : 'off'}" style="color:var(--ink2)">구름</span>`) +
-    VMA.map(([k, col], i) => `<span data-l="vma${i}" class="${SHOW.vma[i] ? '' : 'off'}" style="color:${col}">거래량${k}</span>`).join('');
+    VMA.map(([k, col], i) => `<span data-l="vma${i}" class="${SHOW.vma[i] ? '' : 'off'}" style="color:${col}">거래량${k}</span>`).join('') + (per === 'd' || per === 'w' ? `<span data-l="vx" class="${SHOW.vx === false ? 'off' : ''}"><i class="pt-y"></i>특이 거래량</span>` : '');
     lg.querySelectorAll('[data-l]').forEach(s => s.onclick = () => { const k = s.dataset.l;
-      if (k.startsWith('vma')) SHOW.vma[+k.slice(3)] = !SHOW.vma[+k.slice(3)]; else if (k.startsWith('ma')) SHOW.ma[+k.slice(2)] = !SHOW.ma[+k.slice(2)]; else SHOW[k] = !SHOW[k];
+      if (k.startsWith('vma')) SHOW.vma[+k.slice(3)] = !SHOW.vma[+k.slice(3)]; else if (k.startsWith('ma')) SHOW.ma[+k.slice(2)] = !SHOW.ma[+k.slice(2)]; else if (k === 'vx') SHOW.vx = SHOW.vx === false; else SHOW[k] = !SHOW[k];
       LS.set('chart_show', SHOW); apply(); draw(); }); };
   draw();
+  try { patInit(c1, data, per); } catch (e) { console.warn('패턴', e.message); }
   if (IX) return;
   // 수급 요약 (누르면 날짜별 표)
   const fl = data.filter(x => x.frn != null), u = {d: '일', w: '주', m: '월', y: '년'}[per], s5 = f => fl.slice(-5).reduce((a, x) => a + x[f], 0);
@@ -1266,6 +1274,182 @@ function chart() {
   LV.sg = null; LV.t0 = 0;                 // 새로 그린 차트에 현재가 바로 넣기
   oscChart(); if (D.s && D.kind !== 'index') { anLoad(D.s.code); holdMark(D.s.code); buyBtn(); { const cs = document.querySelector('#dinfo [data-cmpsec]'); if (cs) cs.onclick = cmpSector; } VSER = []; viewDraw(); viewGhost(); }
 }
+// ══ 2027-01-03 패턴 보기: 책에 나온 차트 모양 · 지지·저항 · 매물대 · 골든크로스 + 특이 거래량 노란 테두리
+// 표시만 (매수 규칙 아님). 모양 기준 = study/kangto_pic_find.py · study/book_find.py · app_signal.box 와 같음, 골든크로스 시험 = study/cross_find.py
+const PAT = Object.assign({on: false, m: true, sr: true, vp: true, gx: true}, LS.get('pat', {}));
+const PATK = {                                              // [이름, 과거 시험, 공부 칸 사람, 공부 칸 제목 앞글자]
+  cup: ['컵·손잡이', '365번 · 이익 24% · 평균 −0.8%', 'kt', '컵'], htf: ['급등 뒤 짧은 조정', '863번 · 이익 34% · 평균 +1.2%', 'kt', '급등형'], k: ['큰 상승 뒤 조정', '337번 · 이익 34% · 평균 +2.5%', 'kt', '강한 상승'],
+  vcp: ['VCP', '81번 · 이익 37% · 평균 +1.7%', 'mv', 'VCP'], box: ['박스', '앱 돌파 신호 3,074번 · 이익 34% · 평균 +2.2%', 'mv', '피벗 돌파'], s1: ['1단계 바닥', '3,458번 · 이익 27% · 평균 +1.8%', 'ws', '투자가: 1단계'], s2: ['2단계 재돌파', '1,101번 · 이익 30% · 평균 +2.0%', 'ws', '트레이더: 오르는'],
+  db: ['이중 바닥', '121번 · 이익 17% · 평균 −3.4%', 'ws', '이중 바닥'], hs: ['헤드앤숄더 바닥', '175번 · 이익 28% · 평균 +7.7%', 'ws', '헤드앤숄더'],
+  cx: ['클라이맥스', '파는 규칙으로 쓰면 연 −2.2%p', 'kt', '클라이맥스'], d10: ['고점 −10% 음봉', '파는 규칙으로 쓰면 연 −1.1%p', 'kt', '고점에서 −10%'], b3: ['고점 긴 음봉 3개', '파는 규칙으로 쓰면 연 +0.5%p', 'kt', '고점에서 긴'], low: ['바닥권 장대양봉', '20일 뒤 중앙값 −7.8%', 'kt', '사지 않는 자리']};
+const PATC = new WeakMap();                                  // 봉 → 찾은 모양 (같은 종목을 다시 열 때)
+const patTk = p => { if (D.kind === 'index') return Math.round(p); const t = p < 2e3 ? 1 : p < 5e3 ? 5 : p < 2e4 ? 10 : p < 5e4 ? 50 : p < 2e5 ? 100 : p < 5e5 ? 500 : 1000; return Math.round(p / t) * t; };
+const patArr = b => { const n = b.length, g = k => b.map(x => x[k]), A = {n, T: g(0), O: g(1), H: g(2), L: g(3), C: g(4), V: g(5)}; return A; };
+const patSma = (a, k) => { const o = Array(a.length).fill(null); let s = 0; for (let i = 0; i < a.length; i++) { s += a[i]; if (i >= k) s -= a[i - k]; if (i >= k - 1) o[i] = s / k; } return o; };
+const patMax = (a, i, j) => { let m = Math.max(0, i); for (let k = m + 1; k < j; k++) if (a[k] > a[m]) m = k; return m; }, patMin = (a, i, j) => { let m = Math.max(0, i); for (let k = m + 1; k < j; k++) if (a[k] < a[m]) m = k; return m; };
+const patAvg = (a, i, j) => { let s = 0; for (let k = i; k < j; k++) s += a[k]; return s / Math.max(1, j - i); };
+function patZig(H, L, a, b, th) {                            // 꺾인 점 (book_find.zigzag)
+  const P = []; let d = 0, hi = a, lo = a;
+  for (let i = a; i < b; i++) { if (H[i] > H[hi]) hi = i; if (L[i] < L[lo]) lo = i;
+    if (d >= 0 && L[i] < H[hi] * (1 - th)) { P.push([hi, H[hi], 'H']); d = -1; lo = i; hi = i; } else if (d <= 0 && H[i] > L[lo] * (1 + th)) { P.push([lo, L[lo], 'L']); d = 1; hi = i; lo = i; } }
+  return P;
+}
+function patWeek(b) {                                       // 일봉 → 주봉 (이번 주 포함)
+  const W = []; let key = null, w = null;
+  b.forEach((x, i) => { const t = new Date(x[0] + 'T00:00:00Z'), k = new Date(t.getTime() - ((t.getUTCDay() + 6) % 7) * 864e5).toISOString().slice(0, 10);
+    if (k !== key) { key = k; w = [x[0], x[1], x[2], x[3], x[4], 0, x[0], x[0], x[0]]; W.push(w); }                 // [첫날, 시, 고, 저, 종, 거래량, 고가 날, 저가 날, 마지막 날]
+    if (x[2] > w[2]) { w[2] = x[2]; w[6] = x[0]; } if (x[3] < w[3]) { w[3] = x[3]; w[7] = x[0]; } w[4] = x[4]; w[5] += x[5]; w[8] = x[0]; });
+  return W;
+}
+// 모양 찾기 → [{k, st: done|form|mark, a 시작, e 끝, d 돌파한 날, px 돌파 가격, pts [[날짜, 값, 글, 위|아래]], sub}]  from = 이 날짜부터의 돌파만
+function patFind(b, back = 250) {
+  const R = [], A = patArr(b), {n, T, O, H, L, C, V} = A; if (n < 60) return {list: [], vx: {}};
+  const m20 = patSma(C, 20), m50 = patSma(C, 50), m60 = patSma(C, 60), m120 = patSma(C, 120), m150 = patSma(C, 150), m200 = patSma(C, 200), v50 = patSma(V, 50), tr = C.map((c, i) => Math.max(H[i], i ? C[i - 1] : 0) - Math.min(L[i], i ? C[i - 1] : L[i])), t20 = patSma(tr, 20);
+  const av = i => i > 0 ? v50[i - 1] : null, vr = i => av(i) ? V[i] / av(i) : 0, dcr = i => H[i] > L[i] ? (C[i] - L[i]) / (H[i] - L[i]) : 1, mx = (a, i, j) => a[patMax(a, i, j)], mn = (a, i, j) => a[patMin(a, i, j)];
+  const bad = [0]; for (let i = 0; i < n; i++) bad.push(bad[i] + (i && Math.abs(C[i] / C[i - 1] - 1) > .305 ? 1 : 0)); const clean = (i, j) => bad[Math.min(n, j)] - bad[Math.max(0, i)] === 0;
+  const bo = i => vr(i) >= 1.5 && C[i] > O[i] && dcr(i) >= .7, up = i => m120[i] != null && C[i] > m20[i] && m20[i] > m50[i] && m50[i] > m120[i], nh = i => i >= 250 && C[i] > mx(H, i - 250, i);
+  const tt = i => i >= 220 && C[i] > m150[i] && C[i] > m200[i] && m150[i] > m200[i] && m200[i] > m200[i - 20] && m50[i] > m150[i] && m50[i] > m200[i] && C[i] > m50[i] && C[i] >= mn(C, i - 249, i + 1) * 1.3 && C[i] >= mx(C, i - 249, i + 1) * .75;
+  const s0 = Math.max(121, n - back), pc = (v, d = 0) => `${(v * 100).toFixed(d)}%`, near = (c, p) => c <= p && c >= p * .85;
+  const add = (k, i, px, a, pts, sub, x = {}) => R.push(Object.assign({k, st: i < n ? 'done' : 'form', a: T[Math.max(0, a)], e: T[Math.min(n - 1, i)], d: i < n ? T[i] : null, px, pts, sub, vr: i < n ? vr(i) : null}, x));
+  const last = {}, once = (k, i, gap) => { if (last[k] != null && i - last[k] < gap) return false; last[k] = i; return true; };
+  let pvL = -99;
+  for (let i = s0; i <= n; i++) {                            // i = n 은 아직 돌파 전 (만드는 중)
+    const F = i === n, B = !F && bo(i);
+    if (!F && !clean(i - 65, i + 1)) continue;
+    // 컵·손잡이
+    if (i >= 200 && (F || (B && C[i] > mx(H, i - 5, i))) && clean(i - 200, i)) {
+      const p = patMax(H, i - 200, i - 25), q0 = patMin(L, p, i);
+      if (p + 12 <= q0 && q0 <= i - 15) { const q = patMax(H, q0, i), dep = 1 - L[q0] / H[p], hl = patMin(L, q, i), hd = 1 - L[hl] / H[q], sh = dep >= .12 && dep <= .33 && H[q] / H[p] >= .95 && H[q] / H[p] <= 1.05 && q - p >= 35, hk = i - q >= 5 && i - q <= 25 && hd >= dep / 3 * .8 && hd <= dep / 2 && patAvg(V, q, i) < patAvg(V, p, q);
+        if (sh && (F ? near(C[n - 1], H[q]) && i - q <= 25 && hd <= dep / 2 : hk && C[i] > H[q]) && once('cup', i, 20))
+          add('cup', i, H[q], p, [[T[p], H[p], '', 1], [T[q0], L[q0], '컵 −' + pc(dep), 0], [T[q], H[q], '', 1], [T[hl], L[hl], '손잡이 −' + pc(hd), 0]], `${Math.round((q - p) / 5)}주 · 깊이 ${pc(dep)}` + (F && !hk ? ' · 손잡이 만드는 중' : '')); } }
+    // 큰 상승 뒤 조정 · 급등 뒤 짧은 조정
+    if (i >= 250 && (F ? up(n - 1) || C[n - 1] > m120[n - 1] : B && nh(i) && up(i))) {
+      const p = patMax(H, i - 250, i), bs = i - p, lo = patMin(L, p - 120, p + 1), lo8 = patMin(L, p - 40, p + 1), bl = bs ? patMin(L, p, i) : p, rise = H[p] / L[lo] - 1, bk = (H[p] - L[bl]) / (H[p] - L[lo]), go = F ? near(C[n - 1], H[p]) : true;
+      if (go && rise >= .5 && bk <= .5 && bs >= 35 && bs <= 250 && clean(i - 250, i) && once('k', i, 20)) add('k', i, H[p], lo, [[T[lo], L[lo], '', 0], [T[p], H[p], '+' + pc(rise), 1], [T[bl], L[bl], `조정 ${bs}일`, 0]], `+${pc(rise)} 오른 뒤 ${bs}일 쉼 · 오른 폭의 ${pc(bk)} 내줌`);
+      if (go && H[p] / L[lo8] >= 2 && bs >= 5 && bs <= 15 && L[bl] / H[p] >= .8 && once('htf', i, 20)) add('htf', i, H[p], lo8, [[T[lo8], L[lo8], '', 0], [T[p], H[p], '+' + pc(H[p] / L[lo8] - 1), 1], [T[bl], L[bl], `조정 ${bs}일`, 0]], `${p - lo8}일에 +${pc(H[p] / L[lo8] - 1)} · ${bs}일 쉼 −${pc(1 - L[bl] / H[p])}`); }
+    // VCP
+    { const pv = i >= 15 ? mx(H, i - 15, i) : 0, hit = !F && tt(i - 1) && C[i] > pv && C[i - 1] <= pv;
+      if ((F && tt(n - 1) && near(C[n - 1], pv)) || (hit && i - pvL >= 10)) { if (hit) pvL = i;
+        const a = patMax(H, i - 65, i - 12), Z = patZig(H, L, a, i, .04), E = []; for (let j = 0; j + 1 < Z.length; j++) if (Z[j][2] === 'H' && Z[j + 1][2] === 'L') E.push([Z[j], Z[j + 1], 1 - Z[j + 1][1] / Z[j][1]]);
+        if (E.length >= 2 && E.every((x, j) => !j || x[2] < E[j - 1][2] * .8) && E[0][2] >= .1 && E[0][2] <= .35 && E[E.length - 1][2] <= .1)
+          add('vcp', i, pv, E[0][0][0], E.flatMap(x => [[T[x[0][0]], x[0][1], '', 1], [T[x[1][0]], x[1][1], '−' + pc(x[2]), 0]]), '내리는 폭 ' + E.map(x => pc(x[2])).join(' → ')); } }
+    // 박스 (20~60일, 폭 15% 이내)
+    if (F || (vr(i) >= 1.5 && C[i] > C[i - 1])) for (let m = 60; m > 15; m -= 5) { if (i - m < 0) continue; const h = mx(H, i - m, i), l = mn(L, i - m, i); if ((h - l) / h > .15) continue;
+      if (F || (C[i] > h && once('box', i, 20))) add('box', i, h, i - m, [], `${m}일 동안 폭 ${pc((h - l) / h)}`, {bx: [T[i - m], T[Math.min(n - 1, i - (F ? 1 : 1))], h, l]}); break; }
+    if (F || i < 60) continue;
+    // 파는 모양 · 사지 않는 자리 (책 깡토)
+    const bear = C[i] < O[i], h60 = mx(H, i - 59, i + 1), at = t20[i - 1], r1 = C[i] / C[i - 1] - 1, mk = (k, sub) => R.push({k, st: 'mark', a: T[Math.max(0, i - 20)], e: T[Math.min(n - 1, i + 20)], d: T[i], px: null, pts: [[T[i], H[i], PATK[k][0], 1]], sub, vr: vr(i)});
+    if (i >= 250 && bear && H[i] >= mx(H, i - 250, i) && H[i] - Math.max(O[i], C[i]) >= .4 * (H[i] - L[i]) && V[i] >= mx(V, i - 250, i)) mk('cx', `1년 최대 거래량 · 윗꼬리 ${pc((H[i] - Math.max(O[i], C[i])) / (H[i] - L[i]))}`);
+    if (bear && r1 <= -.1 && vr(i) >= 1.5 && C[i - 1] - C[i] >= 2 * at && mx(H, i - 4, i + 1) >= h60) mk('d10', `하루 −${pc(-r1, 1)} · 거래량 ${vr(i).toFixed(1)}배`);
+    const lb = j => C[j] < O[j] && O[j] - C[j] >= .7 * t20[j - 1]; if (lb(i) && lb(i - 1) && lb(i - 2) && mx(H, i - 9, i + 1) >= h60 && once('b3', i, 5)) mk('b3', `3일 −${pc(1 - C[i] / C[i - 3], 1)}`);
+    if (m20[i] < m60[i] && m60[i] < m120[i] && C[i] < m120[i] && r1 >= .1 && vr(i) >= 3 && C[i] > O[i]) mk('low', `하루 +${pc(r1, 1)} · 거래량 ${vr(i).toFixed(1)}배 · 20 < 60 < 120일선`);
+  }
+  // 주봉 모양 (와인스타인)
+  const W = patWeek(b), w = patArr(W), N = w.n, w30 = patSma(w.C, 30), v4 = patSma(w.V, 4), wd = (i, hi) => W[i][hi ? 6 : 7], s4 = t => w30[t - 4] ? w30[t] / w30[t - 4] - 1 : -1, w0 = Math.max(34, N - Math.ceil(back / 5)), cw = (i, j) => { const a = T.indexOf(W[Math.max(0, i)][0]), z = T.indexOf(W[Math.min(N - 1, j)][8]); return clean(a + 1, z + 1); };
+  const addW = (k, t, px, a, pts, sub, x = {}) => R.push(Object.assign({k, st: t < N ? 'done' : 'form', a: W[Math.max(0, a)][0], e: W[Math.min(N - 1, t)][8], d: t < N ? W[t][8] : null, px, pts, sub, wk: 1, vr: t < N && t && v4[t - 1] ? w.V[t] / v4[t - 1] : null}, x));
+  let l1 = -99, l2 = -99;
+  for (let t = Math.min(w0, N); t <= N; t++) { const F = t === N, u = F ? N - 1 : t;
+    if (t >= 60 && w30[t - 31] != null) { const h = mx(w.H, t - 30, t), l = mn(w.L, t - 30, t);      // 1단계 바닥 (30주 박스, 그 전에 30주선이 내려옴)
+      if (h / l <= 1.7 && s4(u) > -.01 && w30[t - 31] > w30[t - 1] * 1.02 && cw(t - 30, t) && (F ? near(w.C[u], h) : w.C[t] > h && w.C[t - 1] <= h && w.C[t] > w30[t]) && t - l1 >= 13) { l1 = t; addW('s1', t, h, t - 30, [], `30주 바닥 · 폭 ${pc(h / l - 1)}`, {bx: [W[t - 30][0], W[t - 1][8], h, l]}); } }
+    if (t >= 40 && w30[u - 8] && w30[u] > w30[u - 8] * 1.04 && t - l2 >= 8) { const a = patMax(w.H, t - 30, t);      // 2단계 재돌파
+      if (t - a >= 6 && (F ? near(w.C[u], w.H[a]) : w.C[t] > w.H[a] && w.C[t - 1] <= w.H[a]) && w.H[a] >= mx(w.H, t - 52, t) * .999 && cw(a, t)) { let q = 9; for (let j = a + 1; j < t; j++) if (w30[j]) q = Math.min(q, w.L[j] / w30[j]); const lo = patMin(w.L, a + 1, t);
+        if (q >= .96 && q <= 1.07) { l2 = t; addW('s2', t, w.H[a], a, [[wd(a, 1), w.H[a], '앞 고점', 1], [wd(lo, 0), w.L[lo], '30주선 근처', 0]], `${t - a}주 쉼 · 30주선 오르는 중`); } } } }
+  const Z = patZig(w.H, w.L, 0, N, .12);
+  for (let z = 3; z < Z.length; z++) for (const [k, nd] of [['hs', 6], ['db', 4]]) { const q = Z.slice(Math.max(0, z - nd + 1), z + 1); if (q.length < nd || q[nd - 1][2] !== 'L') continue; let ok, neck;
+    if (k === 'db') { const [x0, x1, x2, x3] = q; ok = x0[1] > x2[1] * 1.15 && Math.abs(x3[1] / x1[1] - 1) <= .05 && x2[1] / x1[1] >= 1.15 && x3[0] - x1[0] >= 8 && x3[0] - x1[0] <= 52; neck = x2[1]; }
+    else { const [x0, x1, x2, x3, x4, x5] = q; ok = x0[1] > x2[1] * 1.1 && x3[1] < x1[1] * .96 && x3[1] < x5[1] * .96 && Math.abs(x1[1] / x5[1] - 1) <= .1 && Math.abs(x2[1] / x4[1] - 1) <= .1 && x5[0] - x1[0] >= 12 && x5[0] - x1[0] <= 70 && x3[0] - x1[0] >= 4 && x5[0] - x3[0] >= 4; neck = Math.max(x2[1], x4[1]); }
+    if (!ok) continue; const e = q[nd - 1][0]; let t = N; for (let j = e + 1; j < Math.min(N, e + 30); j++) if (w.C[j] > neck) { t = j; break; }
+    if (mn(w.L, e, Math.min(N, t + 1)) < q[nd - 1][1] * .999 || !cw(q[0][0], t) || (t === N ? N - 1 - e >= 30 || !near(w.C[N - 1], neck) : t < w0 || w30[t] == null || w.C[t] < w30[t] || s4(t) <= -.01)) continue;
+    const nm = k === 'db' ? ['', '첫 저점', '', '둘째 저점'] : ['', '왼쪽 어깨', '', '머리', '', '오른쪽 어깨'];
+    addW(k, t, neck, q[1][0], q.slice(1).map((x, j) => [wd(x[0], x[2] === 'H'), x[1], nm[j + 1], x[2] === 'H' ? 1 : 0]), k === 'db' ? `두 저점 차이 ${pc(Math.abs(q[3][1] / q[1][1] - 1), 1)}` : `${q[5][0] - q[1][0]}주`); }
+  // 만드는 중 먼저, 그다음 최근 순
+  R.sort((x, y) => (x.st === 'form' ? 0 : 1) - (y.st === 'form' ? 0 : 1) || (x.e < y.e ? 1 : x.e > y.e ? -1 : 0)); R.forEach(r => { r.now = r.d ? C[n - 1] / C[T.indexOf(r.d)] - 1 : null; });
+  return {list: R, gx: patGx(T, m20, m50, m200, n, back)};
+}
+function patGx(T, m20, m50, m200, n, back) {                 // 골든크로스 · 데드크로스
+  const G = []; [[m20, m50, '20·50'], [m50, m200, '50·200']].forEach(([a, c, t]) => { for (let i = Math.max(1, n - back * 2); i < n; i++) { if (c[i - 1] == null) continue; const u = a[i] > c[i], p = a[i - 1] > c[i - 1]; if (u !== p) G.push({d: T[i], up: u, t, px: (a[i] + c[i]) / 2}); } });
+  return G.sort((a, b) => a.d < b.d ? 1 : -1);
+}
+function patVx(d, per) {                                     // 특이 거래량: 돌파 · 1년 최대 · 클라이맥스 · 고점 큰 음봉 · 바닥권 급등  → {날짜: 글}
+  const n = d.length, o = {}; if (per !== 'd' && per !== 'w') return o; const wk = per === 'w', V = d.map(x => x.volume), H = d.map(x => x.high), C = d.map(x => x.close), k = wk ? 4 : 50, hb = wk ? 30 : 60, yr = wk ? 52 : 250, av = patSma(V, k), m20 = patSma(C, 20), m60 = patSma(C, 60), m120 = patSma(C, 120); let lb = -99;
+  for (let i = k; i < n; i++) { const x = d[i], r = av[i - 1] ? V[i] / av[i - 1] : 0, t = [], rg = x.high - x.low, ch = C[i] / C[i - 1] - 1, ym = i >= yr && V[i] >= V[patMax(V, i - yr, i)], f = r.toFixed(1) + '배';
+    if (i >= hb && r >= (wk ? 2 : 1.5) && x.close > x.open && (rg ? (x.close - x.low) / rg : 1) >= (wk ? .5 : .7) && x.close > H[patMax(H, i - hb, i)]) { if (i - lb >= 5) t.push('돌파 ' + f); lb = i; }
+    if (!wk && i >= yr && ym && x.close < x.open && x.high >= H[patMax(H, i - yr, i)] && x.high - x.open >= .4 * rg) t.push('클라이맥스 ' + f); else if (!wk && ch <= -.1 && r >= 1.5 && x.close < x.open && i >= 60 && H[patMax(H, i - 4, i + 1)] >= H[patMax(H, i - 59, i + 1)]) t.push('고점 큰 음봉 ' + f);
+    if (!wk && ch >= .1 && r >= 3 && x.close > x.open && m120[i] && m20[i] < m60[i] && m60[i] < m120[i] && x.close < m120[i]) t.push('바닥권 급등 ' + f);
+    if (ym) t.push((t.length ? '' : f + ' · ') + '1년 최대'); if (t.length) o[x.time] = t.join(' · '); }
+  return o;
+}
+function patSr(d, per) {                                     // 지지·저항: 꺾인 점이 2번 넘게 모인 가격, 현재가 위·아래 가까운 2개씩
+  const D0 = d.slice(-{d: 250, w: 104, m: 60, y: 40}[per]), n = D0.length, k = {d: 5, w: 3, m: 2, y: 1}[per]; if (n < 12) return []; const H = D0.map(x => x.high), L = D0.map(x => x.low), C = D0.map(x => x.close), px = C[n - 1]; let tr = 0; for (let i = n - Math.min(20, n - 1); i < n; i++) tr += (H[i] - L[i]) / C[i]; const tol = Math.max(.012, Math.min(.05, tr / Math.min(20, n - 1) * .6)), P = [];
+  for (let i = k; i < n - 1; i++) { const j = Math.min(n, i + k + 1); if (patMax(H, i - k, j) === i) P.push([H[i], i]); if (patMin(L, i - k, j) === i) P.push([L[i], i]); }
+  const out = []; let rest = P.slice();
+  while (rest.length) { let best = null; rest.forEach(c => { const m = rest.filter(x => Math.abs(x[0] / c[0] - 1) <= tol).sort((a, z) => a[1] - z[1]); let t = 0, l = -99, s = 0; m.forEach(x => { if (x[1] - l >= k) { t++; s += .5 + .5 * x[1] / n; l = x[1]; } }); if (!best || s > best.s) best = {s, t, p: m.reduce((a, x) => a + x[0], 0) / m.length, m, i0: m[0][1]}; });
+    rest = rest.filter(x => !best.m.includes(x)); if (best.t >= 2) out.push(best); }
+  const pick = a => { const r = []; a.forEach(x => { const z = r.find(y => Math.abs(y.p / x.p - 1) < tol * 2); if (!z) r.push(x); else if (x.s > z.s * 1.5) r[r.indexOf(z)] = x; }); return r.slice(0, 2); }, hi = H[patMax(H, 0, n)];
+  const up = pick(out.filter(x => x.p > px * 1.003).sort((a, z) => a.p - z.p)), dn = pick(out.filter(x => x.p < px * .997).sort((a, z) => z.p - a.p)); if (up.length < 2 && hi > (up.length ? up[0].p * (1 + tol) : px * 1.003)) up.push({p: hi, t: 1, top: 1, i0: patMax(H, 0, n)});
+  return up.map(x => Object.assign(x, {up: 1})).concat(dn).map(x => ({p: patTk(x.p), t: x.t, up: !!x.up, top: x.top, tol: x.top ? 0 : tol, d: D0[x.i0].time}));
+}
+function patVp(d, f, t) {                                    // 매물대: 보이는 기간의 거래량을 가격 24칸에 나눔 (봉의 고가~저가에 고르게)
+  const S = d.slice(Math.max(0, f), t + 1); if (S.length < 5) return null; const lo = Math.min(...S.map(x => x.low)), hi = Math.max(...S.map(x => x.high)), K = 24, h = (hi - lo) / K || 1, B = Array(K).fill(0), px = d[d.length - 1].close; let all = 0, ab = 0;
+  S.forEach(x => { const a = Math.min(K - 1, Math.floor((x.low - lo) / h)), z = Math.min(K - 1, Math.floor((x.high - lo) / h)), v = x.volume / (z - a + 1); for (let j = a; j <= z; j++) B[j] += v; all += x.volume; }); if (!all) return null;
+  B.forEach((v, j) => { const a = lo + j * h; ab += v * Math.max(0, Math.min(1, (a + h - px) / h)); }); const m = patMax(B, 0, K);
+  return {lo, h, B: B.map(v => v / all), m, ab: ab / all, a: S[0].time, z: S[S.length - 1].time};
+}
+// ── 그리기 (차트 위에 직접)
+function patInit(c1, data, per) {
+  const S = D.S, src = D.kind === 'index' ? D.ix : D.s, ts = c1.timeScale(), dark = document.documentElement.classList.contains('dark'); if (!S.candle.attachPrimitive) return;
+  const X = D.pat = {per, sel: 0, vx: patVx(data, per), sr: patSr(data, per), F: null, vp: null}, ix = {}; data.forEach((x, i) => ix[x.time] = i);
+  X.sm = per === 'd' || per === 'w';                       // 월·년봉은 지지·저항과 매물대만
+  const at = t => { if (ix[t] != null) return ix[t]; let a = 0, z = data.length - 1; while (a < z) { const m = (a + z + 1) >> 1; if (data[m].time <= t) a = m; else z = m - 1; } return a; }, x = t => ts.logicalToCoordinate(at(t)), y = p => S.candle.priceToCoordinate(p); X.at = at;
+  const fit = () => { if (!X.F) { X.F = PATC.get(src.bars); if (!X.F) PATC.set(src.bars, X.F = patFind(src.bars)); } return X.F; }; X.fit = fit; X.list = () => fit().list;
+  const col = {p: '#8b5cf6', r: css('--up'), s: css('--down'), g: '#f59e0b', i: css('--ink'), i2: css('--ink2'), c: css('--card')}, font = (w, z) => `${w} ${z}px Pretendard, sans-serif`;
+  let occ = []; const pill = (g, t, px, py, c, al = 'left', W = 9999, dy = 0) => { g.font = font(700, 12); const w = g.measureText(t).width; let a = al === 'center' ? px - w / 2 : al === 'right' ? px - w : px; a = Math.max(2, Math.min(W - w - 2, a)); for (let q = 0; dy && q < 5 && occ.some(o => a < o[1] && a + w > o[0] && Math.abs(py - o[2]) < 15); q++) { if (q === 2 && al === 'center') return; py += dy; } occ.push([a, a + w, py]); g.globalAlpha = .86; g.fillStyle = col.c; g.fillRect(a - 2, py - 12, w + 4, 15); g.globalAlpha = 1; g.fillStyle = c; g.textAlign = 'left'; g.textBaseline = 'alphabetic'; g.fillText(t, a, py); };
+  const back = (g, W, H) => {
+    if (SHOW.vx !== false) {                     // 특이 거래량 = 노란 테두리
+      const bs = ts.options().barSpacing, hw = Math.max(2, bs * .42), r = ts.getVisibleLogicalRange(), y0 = S.vol.priceToCoordinate(0); if (r && y0 != null) for (let i = Math.max(0, Math.floor(r.from)); i <= Math.min(data.length - 1, Math.ceil(r.to)); i++) { const d = data[i]; if (!X.vx[d.time]) continue; const cx = ts.logicalToCoordinate(i), yv = S.vol.priceToCoordinate(d.volume); if (cx == null || yv == null) continue;
+        g.fillStyle = d.close >= d.open ? col.r : col.s; g.fillRect(cx - hw, yv, hw * 2, y0 - yv); g.strokeStyle = '#ffc400'; g.lineWidth = bs > 5 ? 2.5 : 2; g.strokeRect(cx - hw - .5, yv - 1, hw * 2 + 1, y0 - yv + 1); } }
+    if (!PAT.on) return;
+    if (PAT.vp) { const r = ts.getVisibleLogicalRange(); if (r) { const V = X.vp = patVp(data, Math.max(0, Math.ceil(r.from)), Math.min(data.length - 1, Math.floor(r.to))); if (V) { const mw = W * .3 / V.B[V.m]; V.B.forEach((v, j) => { const a = y(V.lo + (j + 1) * V.h), z = y(V.lo + j * V.h); if (a == null || z == null) return; g.fillStyle = j === V.m ? 'rgba(139,92,246,.42)' : dark ? 'rgba(160,170,190,.2)' : 'rgba(110,122,145,.2)'; g.fillRect(0, a + .5, v * mw, Math.max(1, z - a - 1)); }); } } }
+    if (PAT.sr) X.sr.forEach(l => { const c = l.up ? col.r : col.s, a = y(l.p * (1 + l.tol * .5)), z = y(l.p * (1 - l.tol * .5)); if (a == null) return; g.globalAlpha = .1; g.fillStyle = c; if (l.tol) g.fillRect(0, a, W, z - a); g.globalAlpha = 1; });
+    const p = PAT.m && X.sm && X.list()[X.sel]; if (p && p.bx) { const a = x(p.bx[0]), z = x(p.bx[1]), t = y(p.bx[2]), q = y(p.bx[3]); g.globalAlpha = .13; g.fillStyle = col.p; g.fillRect(a, t, z - a, q - t); g.globalAlpha = 1; g.strokeStyle = col.p; g.lineWidth = 1.5; g.strokeRect(a, t, z - a, q - t); }
+  };
+  const front = (g, W, H) => {
+    occ = []; if (!PAT.on) return; const dash = (a, z, yy, c, w = 1.5) => { g.strokeStyle = c; g.lineWidth = w; g.setLineDash([5, 3]); g.beginPath(); g.moveTo(a, yy); g.lineTo(z, yy); g.stroke(); g.setLineDash([]); };
+    if (PAT.sr) X.sr.forEach(l => { const yy = y(l.p); if (yy == null || yy < 0 || yy > H) return; const c = l.up ? col.r : col.s; dash(0, W, yy, c, 1.3); pill(g, `${l.up ? '저항' : '지지'} ${fmt(Math.round(l.p))}`, 4, yy - 4, c, 'left', W, 15); });
+    if (PAT.gx && X.sm) X.F || fit(), X.F.gx.forEach(q => { const a = x(q.d), b = y(q.px); if (a == null || a < 0 || a > W || b == null) return; const c = q.up ? col.g : col.i2, L = q.t === '50·200'; g.beginPath(); g.arc(a, b, L ? 7 : 5, 0, 7); g.fillStyle = col.c; g.fill(); g.lineWidth = 2.5; g.strokeStyle = c; g.stroke(); pill(g, (q.up ? '골든' : '데드') + (L ? ' 50·200' : ''), a, b + (q.up ? 22 : -12), c, 'center', W, q.up ? 15 : -15); });
+    const p = PAT.m && X.sm && X.list()[X.sel]; if (!p || x(p.a) > W || (p.st !== 'form' && x(p.e) < 0)) return; const Q = p.pts.map(q => [x(q[0]), y(q[1]), q[2], q[3]]).filter(q => q[0] != null && q[1] != null), c = p.st === 'mark' ? (p.k === 'low' ? col.i2 : col.s) : col.p; g.strokeStyle = c; g.lineWidth = 2.5; g.lineJoin = 'round';
+    if (p.st === 'mark') { const d = data[at(p.d)], a = x(p.d), h = y(d.high), l = y(d.low), w = Math.max(6, ts.options().barSpacing * .9); g.strokeRect(a - w, h - 4, w * 2, l - h + 8); pill(g, PATK[p.k][0], a, h - 9, c, 'center', W); return; }
+    const zx = p.st === 'form' ? W : x(p.e); g.beginPath();
+    if (p.k === 'cup' && Q.length === 4) { const [a, b, q, h] = Q; g.moveTo(a[0], a[1]); g.bezierCurveTo(a[0] + (b[0] - a[0]) * .25, b[1], a[0] + (b[0] - a[0]) * .55, b[1], b[0], b[1]); g.bezierCurveTo(b[0] + (q[0] - b[0]) * .45, b[1], b[0] + (q[0] - b[0]) * .75, b[1], q[0], q[1]); g.quadraticCurveTo(h[0], h[1] + (h[1] - q[1]) * .25, p.st === 'form' ? x(data[data.length - 1].time) : zx, p.st === 'form' ? y(data[data.length - 1].close) : y(p.px)); }
+    else { Q.forEach((q, j) => j ? g.lineTo(q[0], q[1]) : g.moveTo(q[0], q[1])); if (Q.length && p.st === 'done') g.lineTo(zx, y(p.px)); }
+    g.stroke(); const py = y(p.px); if (py != null) { dash(x(p.a), zx, py, c, 2); pill(g, `${p.st === 'form' ? '돌파 가격' : '돌파'} ${fmt(Math.round(p.px))}`, p.st === 'form' ? W - 4 : zx, p.st === 'form' ? py + 16 : py - 6, c, 'right', W, p.st === 'form' ? 15 : -15); if (p.st === 'done') { g.beginPath(); g.arc(zx, py, 5, 0, 7); g.fillStyle = col.r; g.fill(); } }
+    Q.forEach(q => { if (q[2]) pill(g, q[2], q[0], q[3] ? q[1] - 7 : q[1] + 17, c, 'center', W, q[3] ? -15 : 15); });
+  };
+  const V = (z, f) => ({zOrder: () => z, renderer: () => ({draw: t => t.useMediaCoordinateSpace(s => { s.context.save(); try { f(s.context, s.mediaSize.width, s.mediaSize.height); } catch (e) { X.err = e.message; } s.context.restore(); })})}), vb = [V('normal', back)], vf = [V('top', front)];
+  const ru = [], put = (s, v) => s.attachPrimitive({attached: q => { ru.push(q.requestUpdate); }, detached: () => { ru.length = 0; }, updateAllViews() {}, paneViews: () => v}); put(S.vol, vb); put(S.candle, vf); X.up = () => ru.forEach(f => f());      // 거래량 층 = 구름 위·봉 아래
+  X.show = p => { const a = at(p.a), z = at(p.e), m = Math.max(20, (z - a) * .35); ts.setVisibleLogicalRange({from: Math.max(-2, a - m), to: Math.min(data.length + 8, z + m)}); };
+  X.pick = () => { const r = ts.getVisibleLogicalRange(), f = r ? data[Math.max(0, Math.min(data.length - 1, Math.ceil(r.from)))].time : ''; X.sel = X.list().findIndex(p => p.st === 'form' || (p.d >= f && at(p.d) <= (r ? r.to : 1e9))); };
+  setTimeout(() => { if (D.pat === X && PAT.on) { X.pick(); X.up(); patBox(); } }, 60);
+  patBox(); let tm = 0; ts.subscribeVisibleLogicalRangeChange(() => { if (!PAT.on || !PAT.vp) return; clearTimeout(tm); tm = setTimeout(() => { if (D.pat === X) patBox(1); }, 250); });
+}
+function patBox(only) {                                      // 차트 아래 칸: 버튼 1개 → 누르면 그림 + 목록
+  const el = document.getElementById('patbox'), top = document.getElementById('patbtn'), X = D.pat; if (!el || !top || !X) return; const d = D.data, sb = (D.kind === 'index' ? D.ix : D.s).bars, d60 = sb[Math.max(0, sb.length - 60)][0], px = d[d.length - 1].close, P = X.list(), dts = t => t.slice(2).replace(/-/g, '.'), chg = v => `<span style="color:${v >= 0 ? 'var(--up)' : 'var(--down)'}">${pct(v)}</span>`, fm = P.find(p => p.st === 'form' && p.k !== 'box') || P.find(p => p.st === 'form'), rc = P.find(p => p.st !== 'form' && p.d >= d60), hd = fm || rc;
+  const vpT = () => X.vp ? `<div><span>가장 두꺼운 곳</span><b>${fmt(patTk(X.vp.lo + X.vp.m * X.vp.h))} ~ ${fmt(patTk(X.vp.lo + (X.vp.m + 1) * X.vp.h))}</b><em>${(X.vp.B[X.vp.m] * 100).toFixed(0)}%</em></div><div><span>현재가보다 위</span><b>${(X.vp.ab * 100).toFixed(0)}%</b><em>${dts(X.vp.a)} ~ ${dts(X.vp.z)}</em></div>` : '';
+  if (only) { const e = el.querySelector('[data-ptv]'); if (e) e.innerHTML = vpT(); return; }
+  let g = `<button class="pt-b ${PAT.on ? 'on' : ''}" data-pt="on"><b>패턴 · 지지·저항 · 매물대</b><span>${PAT.on ? '끄기' : hd ? esc(PATK[hd.k][0]) + (hd.st === 'form' ? ' 만드는 중' : ` ${dts(hd.d).slice(3)}`) + ' ›' : '보기 ›'}</span></button>`;
+  let h = ''; if (PAT.on) { const gx = X.fit().gx, vx = Object.keys(X.vx).sort().reverse().slice(0, 4), sec = (t, r) => `<div class="pt-h">${t}</div>${r}`;
+    g += `<div class="pt-c">${[['m', '모양'], ['sr', '지지·저항'], ['vp', '매물대'], ['gx', '골든크로스']].filter(x => X.sm || x[0] === 'sr' || x[0] === 'vp').map(([k, t]) => `<button class="chip ${PAT[k] ? 'on' : ''}" data-pt="${k}">${t}</button>`).join('')}</div>`;
+    if (PAT.m && X.sm) h += P.length ? `<div class="pt-l">${P.slice(0, X.all ? 40 : 4).map((p, i) => `<div class="pt-r ${i === X.sel ? 'on' : ''}" data-pi="${i}"><div class="a"><b>${PATK[p.k][0]}</b><em>${p.st === 'form' ? `만드는 중 · ${fmt(Math.round(p.px))}까지 ${pct(p.px / px - 1)}` : p.st === 'mark' ? `${dts(p.d)} · 그 뒤 ${chg(p.now)}` : `${dts(p.d)} 돌파 · 그 뒤 ${chg(p.now)}`}</em></div><span>${p.st === 'mark' ? (p.k === 'low' ? '사지 않는 자리' : '파는 모양') : dts(p.a) + '부터'} · ${esc(p.sub)}${p.st === 'done' && p.vr ? ` · 거래량 ${p.vr.toFixed(1)}배` : ''}</span>${D.kind === 'index' ? '' : `<span>과거 시험 ${PATK[p.k][1]}</span>`}${typeof syPeek === 'function' && !DEMO ? `<button data-pb="${p.k}">책 보기</button>` : ''}</div>`).join('')}${P.length > 4 && !X.all ? `<button class="pt-m" data-pa>${P.length - 4}개 더 보기</button>` : ''}</div>` : sec('모양', '<div class="pt-t"><div><span>최근 1년 안에 없음</span></div></div>');
+    if (PAT.sr) h += sec('지지·저항', `<div class="pt-t">${X.sr.some(l => l.up) ? '' : '<div><span style="color:var(--up)">저항</span><b>없음</b><em>최근 최고가</em></div>'}${X.sr.slice().sort((a, b) => b.p - a.p).map(l => `<div><span style="color:${l.up ? 'var(--up)' : 'var(--down)'}">${l.up ? '저항' : '지지'}</span><b>${fmt(Math.round(l.p))}</b><em>현재가 대비 ${pct(l.p / px - 1)} · ${l.top ? '최고가' : l.t + '번 닿음'}</em></div>`).join('')}</div>`);
+    if (PAT.vp) h += sec('매물대', `<div class="pt-t" data-ptv>${vpT()}</div>`);
+    if (PAT.gx && X.sm) h += sec('골든크로스 · 데드크로스', `<div class="pt-t">${['20·50', '50·200'].map(t => { const g = gx.find(x => x.t === t); return `<div><span>${t}일선</span><b style="color:${!g ? 'var(--ink3)' : g.up ? 'var(--amber)' : 'var(--ink2)'}">${g ? (g.up ? '골든크로스' : '데드크로스') : '없음'}</b><em>${g ? dts(g.d) : ''}</em></div>`; }).join('')}${D.kind === 'index' ? '' : '<div><span>과거 시험</span><em>골든크로스 60일 뒤 평균 −1.0%(20·50), +0.1%(50·200) · 아무 날 +0.3%</em></div>'}</div>`);
+    if (vx.length) h += sec('특이 거래량 <i class="pt-y"></i>', `<div class="pt-t">${vx.map(t => `<div><span>${dts(t)}</span><b>${X.vx[t]}</b><em></em></div>`).join('')}</div>`); }
+  top.innerHTML = g; el.innerHTML = h;
+  top.querySelectorAll('[data-pt]').forEach(b => b.onclick = () => { const k = b.dataset.pt; PAT[k] = !PAT[k]; LS.set('pat', PAT); if (k === 'on' && PAT.on) X.pick(); X.up(); patBox(); if (PAT.on) setTimeout(() => { if (D.pat === X) patBox(1); }, 120); });
+  el.querySelectorAll('[data-pi]').forEach(r => r.onclick = e => { const i = +r.dataset.pi; if (e.target.dataset.pb) { const k = PATK[e.target.dataset.pb]; syPeek(k[2], k[3]); return; } X.sel = i; X.show(P[i]); X.up(); patBox(); document.getElementById('c1').scrollIntoView({behavior: 'smooth', block: 'center'}); });
+  const a = el.querySelector('[data-pa]'); if (a) a.onclick = () => { X.all = 1; patBox(); };
+}
+// ══ 패턴 보기 끝
 // 11-29 내가 산 종목: 평단 점선 + 위에 '평단 · 주수 · 수익률' (보유 자료 hold.json)
 function buyBtn() {        // 11-30 매수 전 점검 = 종목명 오른쪽
   const el = document.getElementById('buyslot');
@@ -1357,7 +1541,8 @@ function renderIndex() {
     <div class="ccard"><div style="display:flex;justify-content:space-between;align-items:center;padding:0 4px">
       <div class="chips">${TF.map(([k, t]) => `<button class="chip ${D.tf === k ? 'on' : ''}" data-tf="${k}">${t}</button>`).join('')}</div></div>
       <div class="legend" id="legend"></div>
-      <div class="cw" style="height:380px"><div id="c1"></div><div class="pz" id="pz"></div><div id="tip"></div></div>
+      <div id="patbtn"></div>
+      <div class="cw" style="height:380px"><div id="c1"></div><div class="pz" id="pz"></div><div id="tip"></div></div><div id="patbox"></div>
       <div class="credit">차트: <a href="https://www.tradingview.com/" target="_blank" rel="noopener">TradingView Lightweight Charts</a></div></div>
     ${D.ix.flow && D.ix.flow.length ? '<section id="ixf"></section>' : (D.ix.code ? '<p class="small" style="padding:0 20px">투자자별 수급 자료 없음 (다음 마감 뒤)</p>' : '')}`;
   el.querySelector('[data-back]').onclick = () => closeDetail();
@@ -1376,7 +1561,7 @@ function tip(p) {
   const wd = '일월화수목금토'[new Date(x.time + 'T00:00:00Z').getUTCDay()];
   const dl = D.tf === 'm' ? x.time.slice(0, 7).replace('-', '/') + ' 월봉' : D.tf === 'y' ? x.time.slice(0, 4) + ' 년봉' : `${x.time.replace(/-/g, '/')} (${wd})${D.tf === 'w' ? ' 주' : ''}`;
   let h = `<div class="d">${dl}</div>` + r('시가', x.open, pv.close) + r('고가', x.high, pv.close) + r('저가', x.low, pv.close) +
-    r('종가', x.close, pv.close, x.close >= pv.close ? up : dn) + r('거래량', x.volume, pv.volume);
+    r('종가', x.close, pv.close, x.close >= pv.close ? up : dn) + r('거래량', x.volume, pv.volume) + (D.pat && D.pat.vx[x.time] ? `<div class="r"><span><i class="pt-y"></i>${D.pat.vx[x.time]}</span></div>` : '');
   h += `<div class="g">이동평균 · 종가 대비</div>` + MA.map(([k, col], j) => calc.ma[j][i] == null ? '' : `<div class="r"><span style="color:${col}">${k}</span><b>${fmt(calc.ma[j][i])}</b><em style="color:${sc(calc.ma[j][i], x.close)}">${pc(calc.ma[j][i], x.close)}</em></div>`).join('');
   const cv = v => `<b style="color:${v >= 0 ? up : dn}">${v >= 0 ? '+' : ''}${Math.round(v).toLocaleString('ko-KR')}억</b>`;
   if (calc.cum && calc.cum[i]) h += `<div class="g">누적 순매수</div><div class="r"><span>외국인</span>${cv(calc.cum[i][0])}<em></em></div><div class="r"><span>기관</span>${cv(calc.cum[i][1])}<em></em></div>`;
